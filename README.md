@@ -12,7 +12,7 @@ A WhatsApp bot implementation using the WhatsApp Cloud API that handles incoming
 ### Installation
 
 ```bash
-npm install
+npm ci
 ```
 
 ### Environment Setup
