@@ -1,14 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const configController = require('../controllers/configurationController');
-const { authenticateToken } = require('../middleware/authMiddleware');
+const { authenticateToken, requireRole } = require('../middleware/authMiddleware');
 
 // All configuration routes require authentication
 router.use(authenticateToken);
-
-// Admin-only middleware (can be added later for specific routes)
-// For now, all authenticated agents can read configurations
-// Only admins should be able to update (implement in middleware)
 
 /**
  * GET /api/v2/config
@@ -26,7 +22,7 @@ router.get('/ticket-categories', configController.getTicketCategories);
  * PUT /api/v2/config/ticket-categories
  * Update ticket categories (admin only)
  */
-router.put('/ticket-categories', configController.updateTicketCategories);
+router.put('/ticket-categories', requireRole('admin'), configController.updateTicketCategories);
 
 /**
  * GET /api/v2/config/assistant
@@ -38,7 +34,7 @@ router.get('/assistant', configController.getAssistantConfig);
  * PUT /api/v2/config/assistant
  * Update assistant configuration (admin only)
  */
-router.put('/assistant', configController.updateAssistantConfig);
+router.put('/assistant', requireRole('admin'), configController.updateAssistantConfig);
 
 /**
  * GET /api/v2/config/terminology
@@ -50,7 +46,7 @@ router.get('/terminology', configController.getTerminology);
  * PUT /api/v2/config/terminology
  * Update ticket terminology (admin only)
  */
-router.put('/terminology', configController.updateTerminology);
+router.put('/terminology', requireRole('admin'), configController.updateTerminology);
 
 /**
  * GET /api/v2/config/ticket-id-format
@@ -62,7 +58,7 @@ router.get('/ticket-id-format', configController.getTicketIdFormat);
  * PUT /api/v2/config/ticket-id-format
  * Update ticket ID format (admin only)
  */
-router.put('/ticket-id-format', configController.updateTicketIdFormat);
+router.put('/ticket-id-format', requireRole('admin'), configController.updateTicketIdFormat);
 
 /**
  * GET /api/v2/config/ticket-behavior
@@ -74,7 +70,7 @@ router.get('/ticket-behavior', configController.getTicketBehavior);
  * PUT /api/v2/config/ticket-behavior
  * Update ticket behavior configuration (admin only)
  */
-router.put('/ticket-behavior', configController.updateTicketBehavior);
+router.put('/ticket-behavior', requireRole('admin'), configController.updateTicketBehavior);
 
 /**
  * GET /api/v2/config/instructions-template
@@ -86,7 +82,7 @@ router.get('/instructions-template', configController.getInstructionsTemplate);
  * PUT /api/v2/config/instructions-template
  * Update assistant instructions template (admin only)
  */
-router.put('/instructions-template', configController.updateInstructionsTemplate);
+router.put('/instructions-template', requireRole('admin'), configController.updateInstructionsTemplate);
 
 /**
  * GET /api/v2/config/instructions-preview
@@ -104,12 +100,12 @@ router.get('/presets', configController.getPresets);
  * POST /api/v2/config/presets/load
  * Load a preset configuration (admin only)
  */
-router.post('/presets/load', configController.loadPreset);
+router.post('/presets/load', requireRole('admin'), configController.loadPreset);
 
 /**
  * POST /api/v2/config/reset
  * Reset all configurations to defaults (admin only)
  */
-router.post('/reset', configController.resetToDefaults);
+router.post('/reset', requireRole('admin'), configController.resetToDefaults);
 
 module.exports = router;

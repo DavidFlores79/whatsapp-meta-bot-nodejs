@@ -37,13 +37,19 @@ class TicketService {
      * Helper to find a ticket by either MongoDB _id or human-readable ticketId
      */
     async findTicketByAnyId(id) {
+        const businessType = await this.getActiveBusinessType();
+
         // Try to find by MongoDB _id first if it's a valid ObjectId
         if (mongoose.Types.ObjectId.isValid(id)) {
-            const ticket = await Ticket.findById(id);
+            const ticket = await Ticket.findOne({ _id: id, businessType });
             if (ticket) return ticket;
         }
         // Fall back to ticketId (human-readable ID)
-        return await Ticket.findOne({ ticketId: id });
+        const escapedId = String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return await Ticket.findOne({
+            ticketId: { $regex: new RegExp(`^${escapedId}$`, 'i') },
+            businessType
+        });
     }
 
     /**
@@ -192,31 +198,16 @@ class TicketService {
      * Supports both MongoDB _id and human-readable ticketId
      */
     async getTicketById(id) {
-        // Try to find by MongoDB _id first if it's a valid ObjectId
-        let ticket = null;
-        if (mongoose.Types.ObjectId.isValid(id)) {
-            ticket = await Ticket.findById(id)
-                .populate('customerId', 'firstName lastName phoneNumber email')
-                .populate('conversationId')
-                .populate('assignedAgent', 'firstName lastName email')
-                .populate('escalatedTo', 'firstName lastName email')
-                .populate('resolution.resolvedBy', 'firstName lastName email')
-                .populate('notes.agent', 'firstName lastName');
-        }
+        const ticket = await this.findTicketByAnyId(id);
+        if (!ticket) return null;
 
-        // If not found by _id, try ticketId (human-readable ID)
-        // Use case-insensitive search with regex
-        if (!ticket) {
-            ticket = await Ticket.findOne({ ticketId: { $regex: new RegExp(`^${id}$`, 'i') } })
-                .populate('customerId', 'firstName lastName phoneNumber email')
-                .populate('conversationId')
-                .populate('assignedAgent', 'firstName lastName email')
-                .populate('escalatedTo', 'firstName lastName email')
-                .populate('resolution.resolvedBy', 'firstName lastName email')
-                .populate('notes.agent', 'firstName lastName');
-        }
-
-        return ticket;
+        return ticket
+            .populate('customerId', 'firstName lastName phoneNumber email')
+            .populate('conversationId')
+            .populate('assignedAgent', 'firstName lastName email')
+            .populate('escalatedTo', 'firstName lastName email')
+            .populate('resolution.resolvedBy', 'firstName lastName email')
+            .populate('notes.agent', 'firstName lastName');
     }
 
     /**
@@ -840,7 +831,7 @@ class TicketService {
      * Filtered by time range based on configuration (default: 48 hours)
      */
     async getConversationAttachments(ticketId) {
-        const ticket = await Ticket.findOne({ $or: [{ _id: ticketId }, { ticketId }] });
+        const ticket = await this.findTicketByAnyId(ticketId);
 
         if (!ticket || !ticket.conversationId) {
             return [];
@@ -870,6 +861,7 @@ class TicketService {
         // Get message IDs that are already attached to ANY ticket in this conversation
         const allTickets = await Ticket.find({
             conversationId: ticket.conversationId,
+            businessType: ticket.businessType,
             'attachments.0': { $exists: true }
         }).select('attachments');
 
@@ -908,7 +900,7 @@ class TicketService {
      * Attach a conversation message's attachment to a ticket
      */
     async attachMessageToTicket(ticketId, messageId) {
-        const ticket = await Ticket.findOne({ $or: [{ _id: ticketId }, { ticketId }] });
+        const ticket = await this.findTicketByAnyId(ticketId);
 
         if (!ticket) {
             throw new Error('Ticket no encontrado');
@@ -924,6 +916,7 @@ class TicketService {
         // Check if this message is already attached to ANY ticket
         const existingTicket = await Ticket.findOne({
             conversationId: ticket.conversationId,
+            businessType: ticket.businessType,
             'attachments.messageId': messageId
         }).select('ticketId');
 
@@ -1064,7 +1057,7 @@ class TicketService {
      * Remove an attachment from a ticket
      */
     async removeAttachmentFromTicket(ticketId, attachmentId) {
-        const ticket = await Ticket.findOne({ $or: [{ _id: ticketId }, { ticketId }] });
+        const ticket = await this.findTicketByAnyId(ticketId);
 
         if (!ticket) {
             throw new Error('Ticket no encontrado');

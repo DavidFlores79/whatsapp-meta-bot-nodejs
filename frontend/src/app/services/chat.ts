@@ -311,17 +311,15 @@ export class ChatService {
   }
 
   private initSocket() {
-    this.socket = io(); // Connects to same origin (port 3010)
+    this.socket = io({ autoConnect: false });
 
     this.socket.on('connect', () => {
       console.log('Connected to socket server');
 
       // Authenticate agent if logged in
-      this.authService.currentAgent$.subscribe((agent: Agent | null) => {
-        if (agent) {
-          this.socket.emit('agent_authenticate', { agentId: agent._id });
-        }
-      });
+      if (this.currentAgent) {
+        this.socket.emit('agent_authenticate', { agentId: this.currentAgent._id });
+      }
     });
 
     this.socket.on('new_message', (data: { chatId: string, message: Message }) => {
@@ -458,6 +456,18 @@ export class ChatService {
       console.log('AI typing end:', data);
       if (data && data.conversationId) {
         this.typingSubject.next({ conversationId: data.conversationId, isTyping: false, isAI: true });
+      }
+    });
+
+    this.authService.currentAgent$.subscribe((agent: Agent | null) => {
+      if (agent) {
+        const token = this.authService.getAccessToken();
+        if (token) {
+          this.socket.auth = { token };
+          this.socket.connect();
+        }
+      } else {
+        this.socket.disconnect();
       }
     });
   }

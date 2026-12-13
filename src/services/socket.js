@@ -1,8 +1,30 @@
 const { io } = require('../models/server');
 const autoTimeoutService = require('./autoTimeoutService');
+const authService = require('./authService');
+const Agent = require('../models/Agent');
 
 // Track which socket IDs belong to authenticated agents
 const authenticatedAgentSockets = new Set();
+
+io.use(async (socket, next) => {
+    try {
+        const token = socket.handshake.auth?.token;
+        if (!token) {
+            return next(new Error('Authentication required'));
+        }
+
+        const decoded = authService.verifyToken(token);
+        const agent = await Agent.findById(decoded.id);
+        if (!agent || !agent.isActive) {
+            return next(new Error('Invalid or inactive agent'));
+        }
+
+        socket.data.agentId = agent._id.toString();
+        next();
+    } catch (error) {
+        next(new Error('Invalid or expired token'));
+    }
+});
 
 //sockets
 io.on('connection', (socket) => {
@@ -10,7 +32,13 @@ io.on('connection', (socket) => {
 
     // Agent authentication (join agent room)
     socket.on('agent_authenticate', (data) => {
-        const { agentId } = data;
+        const requestedAgentId = data?.agentId?.toString();
+        if (requestedAgentId && requestedAgentId !== socket.data.agentId) {
+            socket.emit('authenticated', { success: false });
+            return;
+        }
+
+        const agentId = socket.data.agentId;
         socket.join(`agent_${agentId}`);
         console.log(`Agent ${agentId} joined room agent_${agentId}`);
 
