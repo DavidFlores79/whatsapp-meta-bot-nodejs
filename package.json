@@ -23,7 +23,7 @@
   "license": "ISC",
   "dependencies": {
     "@googlemaps/google-maps-services-js": "^3.4.2",
-    "axios": "^1.21.0",
+    "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
     "body-parser": "^1.20.6",
     "cloudinary": "^2.8.0",
@@ -36,12 +36,12 @@
     "jwt-simple": "^0.5.6",
     "messagebird": "^4.0.1",
     "moment": "^2.31.0",
-    "mongoose": "^7.8.14",
+    "mongoose": "^9.13.4",
     "multer": "^2.3.0",
     "node-fetch": "^2.7.0",
     "openai": "^6.22.0",
     "socket.io": "^4.7.2",
-    "xlsx": "^0.18.5"
+    "xlsx": "npm:@e965/xlsx@^0.20.3"
   },
   "engines": {
     "node": ">=22.0.0"

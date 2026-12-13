@@ -43,10 +43,7 @@ async function migrateTickets() {
     
     try {
         // Connect to MongoDB
-        await mongoose.connect(process.env.MONGODB, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true
-        });
+        await mongoose.connect(process.env.MONGODB);
         console.log('✅ Connected to MongoDB\n');
         
         // Build category mapping
@@ -158,10 +155,7 @@ async function verifyMigration() {
     console.log('🔍 VERIFICATION');
     console.log('═'.repeat(60));
     
-    await mongoose.connect(process.env.MONGODB, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true
-    });
+    await mongoose.connect(process.env.MONGODB);
     
     // Count tickets by business type
     const businessTypes = ['luxfree', 'restaurant', 'ecommerce', 'healthcare', 'custom'];

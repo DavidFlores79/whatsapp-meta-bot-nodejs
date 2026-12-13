@@ -6,10 +6,7 @@ const authService = require('../src/services/authService');
 async function createAdminAgent() {
     try {
         // Connect to MongoDB
-        await mongoose.connect(process.env.MONGODB, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true
-        });
+        await mongoose.connect(process.env.MONGODB);
 
         console.log('✅ Connected to MongoDB');
 

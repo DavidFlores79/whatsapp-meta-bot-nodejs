@@ -19,10 +19,7 @@ let testCustomerId;
 async function setupTest() {
     console.log('🧪 Setting up business type isolation test...\n');
     
-    await mongoose.connect(process.env.MONGODB, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true
-    });
+    await mongoose.connect(process.env.MONGODB);
     
     // Create or get test customer
     let customer = await Customer.findOne({ phoneNumber: TEST_CUSTOMER_PHONE });

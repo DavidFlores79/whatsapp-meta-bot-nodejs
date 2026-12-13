@@ -97,10 +97,7 @@ async function resetAdminPassword() {
             throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
         }
 
-        await mongoose.connect(process.env.MONGODB, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true
-        });
+        await mongoose.connect(process.env.MONGODB);
         console.log('✅ Connected to MongoDB\n');
 
         const agent = await Agent.findOne({ email });
