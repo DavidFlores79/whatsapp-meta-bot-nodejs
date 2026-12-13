@@ -63,11 +63,11 @@ importers:
         specifier: ^16.3.1
         version: 16.6.1
       express:
-        specifier: ^4.18.2
-        version: 4.22.2
+        specifier: ^4.22.3
+        version: 4.22.3
       express-rate-limit:
         specifier: ^8.7.5
-        version: 8.7.6(express@4.22.2)
+        version: 8.7.6(express@4.22.3)
       form-data:
         specifier: 4.0.7
         version: 4.0.7
@@ -81,8 +81,8 @@ importers:
         specifier: ^0.5.6
         version: 0.5.6
       messagebird:
-        specifier: ^4.0.1
-        version: 4.0.1
+        specifier: ^4.0.2
+        version: 4.0.2
       moment:
         specifier: ^2.31.0
         version: 2.31.0
@@ -99,8 +99,8 @@ importers:
         specifier: ^6.22.0
         version: 6.39.0(ws@8.23.2)(zod@4.6.6)
       socket.io:
-        specifier: ^4.7.2
-        version: 4.8.3
+        specifier: ^4.8.4
+        version: 4.8.4
       xlsx:
         specifier: npm:@e965/xlsx@^0.20.3
         version: '@e965/xlsx@0.20.3'
@@ -1651,10 +1651,6 @@ packages:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
 
-  base64id@2.0.0:
-    resolution: {integrity: sha512-lGe34o6EHj9y3Kts9R4ZYs/Gr+6N7MCaMlIFA3F1R2O5/m7K06AxfSeO5530PEERE6/WyEg3lsuyw4GHlPZHog==}
-    engines: {node: ^4.5.0 || >= 5.9}
-
   baseline-browser-mapping@2.11.44:
     resolution: {integrity: sha512-PLpJYAY52EQ4M5wQLvf3P4xUN5YkMKgvSj4blxNwUphH7AqgHzXSscLg1xGVHJp0Q7bWAONvTQ8NjUo3R5ERIw==}
     engines: {node: '>=6.0.0'}
@@ -2056,8 +2052,8 @@ packages:
     peerDependencies:
       express: '>= 4.11'
 
-  express@4.22.2:
-    resolution: {integrity: sha512-IuL+Elrou2ZvCFHs18/CIzy2Nzvo25nZ1/D2eIZlz7c+QUayAcYoiM2BthCjs+EBHVpjYjcuLDAiCWgeIX3X1Q==}
+  express@4.22.3:
+    resolution: {integrity: sha512-Bdcs4+3qlpVlx2NRn6fgX2Ue2/gGRaPeawebgclM0ERSCqDpA+owF1fdPwjJUTAJWMTuAaxjDf+hzb0/4eKvvw==}
     engines: {node: '>= 0.10.0'}
 
   express@5.2.1:
@@ -2505,8 +2501,8 @@ packages:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
 
-  messagebird@4.0.1:
-    resolution: {integrity: sha512-Abn0aoH1Dzsq5KMeI3LNanVETwu4+HvNXZrhWRGzRIJ9ea88sefsVfy98Qj4NDmxGuXLFmT8Lhgw1kStzu7F0g==}
+  messagebird@4.0.2:
+    resolution: {integrity: sha512-F+U1pRTwwbuL7Aeq0wmqE3OGInfKrfWDjEiXk6rPTexYtcyV0IsgR4nuQ1l3SKOgcUhFtrxFGiUOQ4Vsy1fm5Q==}
     engines: {node: '>=10.0.0'}
 
   methods@1.1.2:
@@ -3144,8 +3140,8 @@ packages:
     resolution: {integrity: sha512-IH/iSeO9T6gz1KkFleGDWkG9N3dl4jXVYUtMhIqH10Md0ttMer8nUNWiP1DKuNrybD2xBrixLJdCC9J6ECoYkg==}
     engines: {node: '>=10.0.0'}
 
-  socket.io@4.8.3:
-    resolution: {integrity: sha512-2Dd78bqzzjE6KPkD5fHZmDAKRNe3J15q+YHDrIsy9WEkqttc7GY+kT9OBLSMaPbQaEd0x1BjcmtMtXkfpc+T5A==}
+  socket.io@4.8.4:
+    resolution: {integrity: sha512-9ZV9zg8vN8hO3Y25DhR7nUkJ1VDnBhq5O/JrXhFT9s6+F0gqytSASTHVfCFc2mJXaTfARroErplXlzFWwETZqQ==}
     engines: {node: '>=10.2.0'}
 
   socks-proxy-agent@10.1.0:
@@ -4935,8 +4931,6 @@ snapshots:
 
   balanced-match@4.0.4: {}
 
-  base64id@2.0.0: {}
-
   baseline-browser-mapping@2.11.44: {}
 
   bcryptjs@3.0.3: {}
@@ -5351,10 +5345,10 @@ snapshots:
 
   exponential-backoff@3.1.3: {}
 
-  express-rate-limit@8.7.6(express@4.22.2):
+  express-rate-limit@8.7.6(express@4.22.3):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
-      express: 4.22.2
+      express: 4.22.3
       ip-address: 10.7.4
     transitivePeerDependencies:
       - supports-color
@@ -5367,7 +5361,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  express@4.22.2:
+  express@4.22.3:
     dependencies:
       accepts: 1.3.8
       array-flatten: 1.1.1
@@ -5900,7 +5894,7 @@ snapshots:
 
   merge2@1.4.1: {}
 
-  messagebird@4.0.1:
+  messagebird@4.0.2:
     dependencies:
       jose: 4.15.9
       safe-buffer: 5.2.1
@@ -6631,10 +6625,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  socket.io@4.8.3:
+  socket.io@4.8.4:
     dependencies:
       accepts: 1.3.8
-      base64id: 2.0.0
       cors: 2.8.6
       debug: 4.4.3(supports-color@5.5.0)
       engine.io: 6.6.13

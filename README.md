@@ -59,7 +59,7 @@ A complete WhatsApp business solution combining AI-powered conversation manageme
 ### Installation
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ### Environment Setup
