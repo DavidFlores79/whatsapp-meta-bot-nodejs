@@ -52,9 +52,8 @@ const userThreadSchema = new mongoose.Schema({
 });
 
 // Update last interaction on save
-userThreadSchema.pre('save', function (next) {
+userThreadSchema.pre('save', function () {
   this.lastInteraction = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('UserThread', userThreadSchema);
