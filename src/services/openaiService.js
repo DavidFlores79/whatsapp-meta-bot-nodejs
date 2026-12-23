@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const axios = require("axios");
 const OpenAI = require("openai");
 const UserThread = require("../models/UserThread");
@@ -55,7 +56,7 @@ async function detectLanguage(text) {
     );
 
     const detectedLang = response.data.choices[0].message.content.trim().toLowerCase().substring(0, 2);
-    console.log(`🌐 Language detected: "${detectedLang}" for message: "${text.substring(0, 40)}${text.length > 40 ? '...' : ''}"`);
+    console.log(`🌐 Language detected: "${detectedLang}"`);
     return detectedLang;
 
   } catch (error) {
@@ -77,11 +78,11 @@ async function waitForUserProcessing(userId) {
   const startTime = Date.now();
   while (processingUsers.has(userId)) {
     if (Date.now() - startTime > PROCESSING_TIMEOUT) {
-      console.warn(`⚠️ Timeout waiting for user ${userId} processing - forcing through`);
+      console.warn(`⚠️ Timeout waiting for user ${maskPhone(userId)} processing - forcing through`);
       endUserProcessing(userId);
       break;
     }
-    console.log(`⏳ User ${userId} is being processed, waiting...`);
+    console.log(`⏳ User ${maskPhone(userId)} is being processed, waiting...`);
     await processingUsers.get(userId).catch(() => { });
     if (processingUsers.has(userId)) {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -225,7 +226,7 @@ async function getOrCreateConversation(userId) {
     if (userThread?.conversationId) {
       conversationId = userThread.conversationId;
       userConversations.set(userId, conversationId);
-      console.log(`📂 Loaded existing conversation ${conversationId} for user ${userId}`);
+      console.log(`📂 Loaded existing conversation ${conversationId} for user ${maskPhone(userId)}`);
       return conversationId;
     }
   } catch (dbError) {
@@ -238,7 +239,7 @@ async function getOrCreateConversation(userId) {
   });
   conversationId = conversation.id;
   userConversations.set(userId, conversationId);
-  console.log(`🆕 Created new conversation ${conversationId} for user ${userId}`);
+  console.log(`🆕 Created new conversation ${conversationId} for user ${maskPhone(userId)}`);
 
   // 4. Persist to MongoDB
   try {
@@ -304,7 +305,7 @@ function extractResponseText(response) {
  */
 async function executeToolCall(functionName, args, userId) {
   console.log(`🔧 Processing tool call: ${functionName}`);
-  console.log(`🔧 Raw arguments: ${JSON.stringify(args)}`);
+  console.log(`🔧 Argument names: ${Object.keys(args || {}).join(', ')}`);
 
   const ticketSvc = require('./ticketService');
   const configService = require('./configurationService');
@@ -317,9 +318,6 @@ async function executeToolCall(functionName, args, userId) {
         // Get terminology for response messages
         const terminology = await configService.getTicketTerminology();
 
-        // Debug: Log the arguments received from OpenAI
-        console.log("📝 create_ticket_report - Raw arguments received:", JSON.stringify(args, null, 2));
-
         // Validate required fields - handle potential field name variations
         const subject = args.subject || args.titulo || args.asunto || args.title;
         const description = args.description || args.descripcion || args.detalle || args.details;
@@ -328,7 +326,7 @@ async function executeToolCall(functionName, args, userId) {
           console.error("❌ create_ticket_report - Missing required fields:", { 
             subject: !!subject, 
             description: !!description,
-            receivedArgs: args 
+            receivedFields: Object.keys(args)
           });
           output = JSON.stringify({
             success: false,
@@ -406,15 +404,12 @@ async function executeToolCall(functionName, args, userId) {
       } else if (functionName === "get_ticket_information") {
         const terminology = await configService.getTicketTerminology();
 
-        // Debug: Log all arguments received from OpenAI
-        console.log(`🔍 get_ticket_information - Raw arguments:`, JSON.stringify(args, null, 2));
-
         // Determine which phone number to use for customer lookup
         // If phone_number is provided in args AND different from userId, use it
         // Otherwise use the conversation's userId (current customer)
         const phoneToSearch = args.phone_number || userId;
 
-        console.log(`   Searching with phone: ${phoneToSearch}`);
+        console.log(`   Searching with phone: ${maskPhone(phoneToSearch)}`);
         console.log(`   Filters: ticket_id=${args.ticket_id}, lookup_recent=${args.lookup_recent}, exclude_closed=${args.exclude_closed}, include_notes=${args.include_notes}`);
 
         // Find customer by phone number
@@ -455,8 +450,8 @@ async function executeToolCall(functionName, args, userId) {
               if (ticketCustomerId !== currentCustomerId) {
                 // Ticket exists but belongs to different customer
                 console.log(`   ❌ Access denied - Ticket customer ID: ${ticketCustomerId}, Current customer ID: ${currentCustomerId}`);
-                console.log(`   Ticket belongs to phone: ${ticket.customerId.phoneNumber || 'unknown'}`);
-                console.log(`   Current customer phone: ${customer.phoneNumber}`);
+                console.log(`   Ticket belongs to phone: ${maskPhone(ticket.customerId.phoneNumber)}`);
+                console.log(`   Current customer phone: ${maskPhone(customer.phoneNumber)}`);
                 output = JSON.stringify({
                   success: false,
                   error: `No tienes acceso al ${terminology.ticketSingular} "${normalizedTicketId}". Este ${terminology.ticketSingular} pertenece a otro cliente.`
@@ -642,7 +637,7 @@ async function executeToolCall(functionName, args, userId) {
 
             const analysisNames = analysis_types.map(t => analysisLabels[t] || t);
 
-            console.log(`🧪 [MOCK] Clinical analysis request created: ${referenceNumber} for ${patient_name}`);
+            console.log(`🧪 [MOCK] Clinical analysis request created: ${referenceNumber}`);
 
             output = JSON.stringify({
               success: true,
@@ -673,7 +668,7 @@ async function executeToolCall(functionName, args, userId) {
           } else if (reference_number) {
             // Mock: single analysis lookup by reference number
             const normalizedRef = reference_number.toUpperCase().trim();
-            console.log(`🧪 [MOCK] Clinical analysis lookup: ${normalizedRef} for phone ${phoneToSearch}`);
+            console.log(`🧪 [MOCK] Clinical analysis lookup: ${normalizedRef} for phone ${maskPhone(phoneToSearch)}`);
 
             // Mock response — simulates a completed blood count + glucose
             output = JSON.stringify({
@@ -711,7 +706,7 @@ async function executeToolCall(functionName, args, userId) {
 
           } else {
             // Mock: recent analyses lookup by phone
-            console.log(`🧪 [MOCK] Recent analyses lookup for phone: ${phoneToSearch}`);
+            console.log(`🧪 [MOCK] Recent analyses lookup for phone: ${maskPhone(phoneToSearch)}`);
 
             output = JSON.stringify({
               success: true,
@@ -765,7 +760,7 @@ async function resetConversation(userId) {
   try {
     await UserThread.deleteOne({ userId });
   } catch (e) {
-    console.error(`DB error clearing conversation for ${userId}:`, e.message);
+    console.error(`DB error clearing conversation for ${maskPhone(userId)}:`, e.message);
   }
   const conversation = await openai.conversations.create({
     metadata: { user_id: userId, phone_number: userId }
@@ -775,9 +770,9 @@ async function resetConversation(userId) {
   try {
     await UserThread.create({ userId, conversationId: newConversationId, messageCount: 1 });
   } catch (e) {
-    console.error(`DB error saving new conversation for ${userId}:`, e.message);
+    console.error(`DB error saving new conversation for ${maskPhone(userId)}:`, e.message);
   }
-  console.log(`♻️ Reset conversation for user ${userId} → ${newConversationId}`);
+  console.log(`♻️ Reset conversation for user ${maskPhone(userId)} → ${newConversationId}`);
   return newConversationId;
 }
 
@@ -795,7 +790,7 @@ async function createResponse(conversationId, inputItems, instructions, tools, u
     });
   } catch (err) {
     if (err.message && err.message.includes('No tool output found')) {
-      console.warn(`⚠️ Stale tool call in conversation for ${userId}, resetting and retrying...`);
+      console.warn(`⚠️ Stale tool call in conversation for ${maskPhone(userId)}, resetting and retrying...`);
       const freshConversationId = await resetConversation(userId);
       response = await openai.responses.create({
         model: OPENAI_MODEL,
@@ -896,7 +891,7 @@ async function updateConversationMetadata(conversationId, userId) {
     });
 
     await openai.conversations.update(conversationId, { metadata: updatedMetadata });
-    console.log(`✅ Updated conversation metadata for ${userId}:`, updatedMetadata);
+    console.log(`✅ Updated conversation metadata for ${maskPhone(userId)}: ${Object.keys(updatedMetadata).join(', ')}`);
 
     const conv = await Conversation.findOne({
       customerId: customer._id,
@@ -953,7 +948,7 @@ async function getAIResponse(message, userId, context = {}, conversationId = nul
       }
     }
 
-    console.log(`📝 AI response for user ${userId} (lang: ${detectedLanguage}, preset: ${activePresetId}, tools: ${tools.map(t => t.name).join(', ')})`);
+    console.log(`📝 AI response for user ${maskPhone(userId)} (lang: ${detectedLanguage}, preset: ${activePresetId}, tools: ${tools.map(t => t.name).join(', ')})`);
 
     const inputItems = buildInputItems(message, context);
     const response = await createResponse(openaiConversationId, inputItems, instructions, tools, userId);
@@ -971,7 +966,7 @@ async function getAIResponse(message, userId, context = {}, conversationId = nul
   } catch (error) {
     console.error("🚨 OpenAI Service Error:", {
       message: error.message,
-      userId,
+      user: maskPhone(userId),
       stack: error.stack,
       response: error.response?.data || error.status
     });
@@ -1104,10 +1099,10 @@ async function injectSystemContext(userId, contextNote) {
       truncation: 'auto'
     });
 
-    console.log(`📌 Injected system context for user ${userId}: "${contextNote.substring(0, 80)}..."`);
+    console.log(`📌 Injected system context for user ${maskPhone(userId)}`);
   } catch (error) {
     // Non-critical — log and continue
-    console.error(`⚠️ Failed to inject system context for user ${userId}:`, error.message);
+    console.error(`⚠️ Failed to inject system context for user ${maskPhone(userId)}:`, error.message);
   }
 }
 

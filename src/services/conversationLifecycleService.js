@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const Conversation = require('../models/Conversation');
 const Agent = require('../models/Agent');
 const Customer = require('../models/Customer');
@@ -71,7 +72,7 @@ async function resolveConversation(conversationId, agentId, resolutionNotes = nu
             conversation.resolutionConfirmationSent = true;
             await conversation.save();
 
-            console.log(`✅ Resolution confirmation sent to ${phoneNumber}`);
+            console.log(`✅ Resolution confirmation sent to ${maskPhone(phoneNumber)}`);
         } catch (error) {
             console.error('Failed to send resolution confirmation:', error);
         }

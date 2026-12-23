@@ -13,6 +13,7 @@
  * the CRM chat bubble displays the same content as WhatsApp.
  */
 
+const { maskPhone } = require('../shared/logHelper');
 const Template = require('../models/Template');
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
@@ -162,7 +163,7 @@ const sendTemplateMessage = async (options) => {
         }
     }
 
-    console.log(`📤 Template '${templateName}' sent to ${phoneNumber}`);
+    console.log(`📤 Template '${templateName}' sent to ${maskPhone(phoneNumber)}`);
 
     // 10. Inject context into the AI conversation so it knows a template was sent.
     //     This runs for every customer-facing template regardless of who triggered it.
@@ -232,7 +233,7 @@ const sendTemplateNotification = async (options) => {
         displayContent = getTemplateDisplayContent(template, parameterValues);
     }
 
-    console.log(`📤 Template notification '${templateName}' sent to ${phoneNumber}`);
+    console.log(`📤 Template notification '${templateName}' sent to ${maskPhone(phoneNumber)}`);
 
     return {
         displayContent,

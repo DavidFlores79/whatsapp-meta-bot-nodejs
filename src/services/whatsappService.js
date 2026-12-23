@@ -26,19 +26,19 @@ const sendWhatsappResponse = (data) => {
             }
         };
 
-        console.log({ options });
-
         const req = https.request(options, res => {
             let responseData = '';
             
             res.on('data', chunk => {
                 responseData += chunk;
-                process.stdout.write(chunk);
             });
             
             res.on('end', () => {
                 try {
                     const parsed = JSON.parse(responseData);
+                    if (parsed?.error) {
+                        console.error(`WhatsApp API error ${parsed.error.code}: ${parsed.error.message}`, parsed.error.error_data?.details || '');
+                    }
                     const messageId = parsed?.messages?.[0]?.id || null;
                     resolve({ messageId, response: parsed });
                 } catch (err) {
@@ -102,7 +102,7 @@ const getMediaUrl = async (mediaId) => {
                 try {
                     const response = JSON.parse(data);
                     if (response.url) {
-                        console.log(`Media URL retrieved: ${response.url}`);
+                        console.log('Media URL retrieved');
                         resolve(response.url);
                     } else {
                         console.error('No URL in media response:', response);
@@ -151,7 +151,7 @@ const uploadMedia = async (fileBuffer, mimeType, filename) => {
             }
         };
 
-        console.log(`Uploading media: ${filename} (${mimeType})`);
+        console.log(`Uploading media (${mimeType})`);
 
         const req = https.request(options, res => {
             let data = '';

@@ -5,6 +5,7 @@
  * Supports: ticket images, user avatars, documents, and general uploads
  */
 
+const { maskPhone } = require('../shared/logHelper');
 const cloudinary = require('cloudinary').v2;
 const https = require('https');
 const fs = require('fs');
@@ -115,7 +116,7 @@ async function uploadTicketImage(whatsappMediaUrl, userId, whatsappToken, ticket
   let tempFilePath = null;
 
   try {
-    console.log(`🎫 Processing ticket image for user ${userId}`);
+    console.log(`🎫 Processing ticket image for user ${maskPhone(userId)}`);
 
     // Download image from WhatsApp to temp file
     tempFilePath = await downloadMediaToTemp(whatsappMediaUrl, whatsappToken);
@@ -209,7 +210,7 @@ async function uploadDocument(whatsappMediaUrl, userId, whatsappToken, documentT
   let tempFilePath = null;
 
   try {
-    console.log(`📄 Processing document for user ${userId}`);
+    console.log(`📄 Processing document for user ${maskPhone(userId)}`);
 
     // Download document from WhatsApp
     tempFilePath = await downloadMediaToTemp(whatsappMediaUrl, whatsappToken);

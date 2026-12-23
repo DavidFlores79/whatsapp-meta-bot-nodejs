@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const whatsappService = require("../services/whatsappService");
 const deduplicationService = require("../services/deduplicationService");
 const messageHandlers = require("../handlers/messageHandlers");
@@ -10,18 +11,20 @@ const openaiService = require("../services/openaiService");
 
 const ADMIN = process.env.WHATSAPP_ADMIN;
 
+const logMetaErrors = (errors) => {
+  (errors || []).forEach(({ code, title }) => console.error(`   Meta error ${code}: ${title}`));
+};
+
 /**
  * Verify WhatsApp webhook token
  */
 const verifyToken = (req, res) => {
   try {
-    const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+    const verifyToken = process.env.WHATSAPP_ACCESS_TOKEN;
     const token = req.query["hub.verify_token"];
     const challenge = req.query["hub.challenge"];
 
-    console.log({ accessToken, token, challenge });
-
-    if (challenge != null && token != null && accessToken == token) {
+    if (challenge != null && token != null && verifyToken == token) {
       return res.status(200).send(challenge);
     }
 
@@ -40,7 +43,7 @@ const receivedMessage = async (req, res) => {
     req.io.emit("incoming_messages", req.body);
 
     if (!entry) {
-      console.log("******** NO ENTRY ********", req.body);
+      console.log("******** NO ENTRY ********");
       return res.send("EVENT_RECEIVED");
     }
 
@@ -50,7 +53,12 @@ const receivedMessage = async (req, res) => {
 
     if (!messages) {
       console.log("******** SERVER STATUS UPDATE ********");
-      console.log(JSON.stringify(changes[0]));
+      console.log(`   Field: ${changes[0].field}`);
+      logMetaErrors(value.errors);
+      (value.statuses || []).forEach(({ id, status, errors }) => {
+        console.log(`   ${id}: ${status}`);
+        logMetaErrors(errors);
+      });
       return res.send("EVENT_RECEIVED");
     }
 
@@ -68,10 +76,7 @@ const receivedMessage = async (req, res) => {
     console.log(`\n🔔 [${new Date().toISOString()}] NEW WEBHOOK RECEIVED`);
     console.log(`   Message ID: ${messageId}`);
     console.log(`   Message Type: ${messageType}`);
-    console.log(`   From: ${userPhoneNumber}`);
-    if (messageType === 'text') {
-      console.log(`   Text: "${messageObject.text.body}"`);
-    }
+    console.log(`   From: ${maskPhone(userPhoneNumber)}`);
     console.log(`   Cache size: ${deduplicationService.getCacheStats().totalMessages} messages`);
 
     // ============================================
@@ -203,7 +208,7 @@ const sendTemplateData = async (req, res) => {
   const { data } = req.body;
   const { number, template_name, parameters, language } = data;
 
-  console.log({ number, template_name, parameters, language });
+  console.log(`Sending template '${template_name}' (${language}) to ${maskPhone(number)}`);
 
   try {
     let templateData = getTemplateData(

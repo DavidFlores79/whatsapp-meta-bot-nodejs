@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const whatsappService = require('./whatsappService');
 const cloudinaryService = require('./cloudinaryService');
 const {
@@ -154,7 +155,7 @@ async function sendAgentMessageToCustomer(conversationId, customerId, agentId, c
         source
     });
 
-    console.log(`✅ Agent message sent to customer ${customerPhone} (source: ${source})`);
+    console.log(`✅ Agent message sent to customer ${maskPhone(customerPhone)} (source: ${source})`);
 
     return newMessage;
 }
@@ -298,7 +299,7 @@ async function sendMediaMessageToCustomer(conversationId, customerId, agentId, c
         source
     });
 
-    console.log(`✅ Agent ${mediaType} message sent to customer ${customerPhone} (source: ${source})`);
+    console.log(`✅ Agent ${mediaType} message sent to customer ${maskPhone(customerPhone)} (source: ${source})`);
 
     return newMessage;
 }
