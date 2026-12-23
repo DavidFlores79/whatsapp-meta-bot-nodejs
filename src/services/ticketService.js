@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const Ticket = require('../models/Ticket');
 const TicketCounter = require('../models/TicketCounter');
 const Customer = require('../models/Customer');
@@ -580,7 +581,7 @@ class TicketService {
                 });
             }
 
-            console.log(`📤 Ticket resolution template sent to ${customer.phoneNumber} for ticket ${ticket.ticketId}`);
+            console.log(`📤 Ticket resolution template sent to ${maskPhone(customer.phoneNumber)} for ticket ${ticket.ticketId}`);
         } catch (error) {
             console.error('❌ Error sending ticket resolution notification:', error);
             // Don't throw error - notification failure shouldn't break ticket resolution
@@ -1045,7 +1046,7 @@ class TicketService {
             sender: 'agent'
         });
 
-        console.log(`📤 Ticket summary template sent to ${customer.phoneNumber} for ticket ${ticket.ticketId}`);
+        console.log(`📤 Ticket summary template sent to ${maskPhone(customer.phoneNumber)} for ticket ${ticket.ticketId}`);
 
         return {
             message: result.message,

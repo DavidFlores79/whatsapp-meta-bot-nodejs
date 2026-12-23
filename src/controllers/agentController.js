@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const Agent = require('../models/Agent');
 const authService = require('../services/authService');
 
@@ -102,7 +103,7 @@ async function updateProfile(req, res) {
             const { formatNumber } = require('../shared/processMessage');
             if (phoneNumber.length === 13) {
                 phoneNumber = formatNumber(phoneNumber);
-                console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${phoneNumber}`);
+                console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${maskPhone(phoneNumber)}`);
             }
             updateData.phoneNumber = phoneNumber;
         }
@@ -116,7 +117,7 @@ async function updateProfile(req, res) {
             { new: true }
         );
 
-        console.log('[AgentController] Profile updated for agent:', agent._id, updateData);
+        console.log('[AgentController] Profile updated for agent:', agent._id, Object.keys(updateData));
 
         return res.json({ agent });
     } catch (error) {
@@ -196,7 +197,7 @@ async function createAgent(req, res) {
         const { formatNumber } = require('../shared/processMessage');
         if (phoneNumber.length === 13) {
             phoneNumber = formatNumber(phoneNumber);
-            console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${phoneNumber}`);
+            console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${maskPhone(phoneNumber)}`);
         }
 
         // Check if agent already exists
@@ -263,7 +264,7 @@ async function updateAgent(req, res) {
             const { formatNumber } = require('../shared/processMessage');
             if (phoneNumber.length === 13) {
                 phoneNumber = formatNumber(phoneNumber);
-                console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${phoneNumber}`);
+                console.log(`📞 Formatted agent phone number from 13 to 12 digits: ${maskPhone(phoneNumber)}`);
             }
             updateData.phoneNumber = phoneNumber;
         }

@@ -36,11 +36,11 @@ async function reverseGeocode(latitude, longitude, provider = null) {
     const cached = geocodeCache.get(cacheKey);
     
     if (cached && (Date.now() - cached.timestamp < CACHE_DURATION)) {
-      console.log(`📍 Using cached geocoding result for ${cacheKey}`);
+      console.log('📍 Using cached geocoding result');
       return cached.data;
     }
 
-    console.log(`📍 Reverse geocoding: ${latitude}, ${longitude}`);
+    console.log('📍 Reverse geocoding');
 
     let result = null;
 
@@ -155,7 +155,7 @@ async function reverseGeocodeGoogle(latitude, longitude) {
     provider: 'google'
   };
 
-  console.log(`✅ Google Maps geocoded: ${addressData.formatted_address}`);
+  console.log('✅ Google Maps geocoded');
   return addressData;
 }
 
@@ -202,7 +202,7 @@ function reverseGeocodeOpenCage(latitude, longitude) {
             provider: 'opencage'
           };
 
-          console.log(`✅ OpenCage geocoded: ${addressData.formatted_address}`);
+          console.log('✅ OpenCage geocoded');
           resolve(addressData);
         } catch (parseError) {
           reject(parseError);

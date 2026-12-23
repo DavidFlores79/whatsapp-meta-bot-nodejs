@@ -4,6 +4,7 @@
  * Handles different types of WhatsApp messages (text, image, location, etc.)
  */
 
+const { maskPhone } = require('../shared/logHelper');
 const openaiService = require("../services/openaiService");
 const whatsappService = require("../services/whatsappService");
 const cloudinaryService = require("../services/cloudinaryService");
@@ -59,8 +60,6 @@ async function extractReplyToContext(messageObject, conversationId) {
  */
 async function handleTextMessage(messageObject, phoneNumber, conversationId, customerId) {
   console.log("📝 TEXT message received");
-  console.log("📋 Full messageObject:", JSON.stringify(messageObject, null, 2));
-  console.log("📎 Context present:", messageObject.context ? JSON.stringify(messageObject.context) : 'NO CONTEXT');
   const messageId = messageObject.id;
   const messageBody = messageObject.text.body;
 
@@ -73,8 +72,6 @@ async function handleTextMessage(messageObject, phoneNumber, conversationId, cus
   setTimeout(() => processedMessages.delete(messageId), 60000); // Clear after 1 minute
 
   const userRequest = messageBody.toLowerCase();
-
-  console.log(`User ${phoneNumber}: "${userRequest}"`);
 
   // Add to queue (will auto-process after QUEUE_WAIT_TIME)
   queueService.queueUserMessage(
@@ -106,7 +103,6 @@ async function handleImageMessage(messageObject, phoneNumber, conversationId, cu
   const messageId = messageObject.id;
 
   console.log("📸 IMAGE received - ID:", imageId);
-  console.log("   Caption:", caption);
   console.log("   MIME Type:", imageMimeType);
 
   try {
@@ -217,7 +213,7 @@ async function handleImageMessage(messageObject, phoneNumber, conversationId, cu
     const replyPayload = buildTextJSON(phoneNumber, aiReply);
     const { messageId: whatsappMessageId } = await whatsappService.sendWhatsappResponse(replyPayload);
 
-    console.log(`✅ AI response sent to ${phoneNumber} (with image context), whatsappMessageId: ${whatsappMessageId}`);
+    console.log(`✅ AI response sent to ${maskPhone(phoneNumber)} (with image context), whatsappMessageId: ${whatsappMessageId}`);
 
     // Save AI response to database with WhatsApp message ID
     const aiResponseMessage = await Message.create({
@@ -287,12 +283,12 @@ async function handleLocationMessage(messageObject, phoneNumber, conversationId,
   const locationAddress = location.address || "";
   const messageId = messageObject.id;
 
-  console.log("📍 LOCATION received:", { latitude, longitude, locationName, locationAddress });
+  console.log("📍 LOCATION received");
 
   try {
     // Reverse geocode to get formatted address
     const addressData = await geocodingService.reverseGeocode(latitude, longitude);
-    console.log(`✅ Location geocoded: ${addressData.formatted_address}`);
+    console.log('✅ Location geocoded');
 
     // Generate Google Maps static map URL for preview
     const mapImageUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${latitude},${longitude}&zoom=15&size=400x300&markers=color:red%7C${latitude},${longitude}&key=${process.env.GOOGLE_MAPS_API_KEY}`;
@@ -402,7 +398,7 @@ async function handleLocationMessage(messageObject, phoneNumber, conversationId,
     const replyPayload = buildTextJSON(phoneNumber, aiReply);
     const { messageId: whatsappMessageId } = await whatsappService.sendWhatsappResponse(replyPayload);
 
-    console.log(`✅ AI response sent to ${phoneNumber} (with location context), whatsappMessageId: ${whatsappMessageId}`);
+    console.log(`✅ AI response sent to ${maskPhone(phoneNumber)} (with location context), whatsappMessageId: ${whatsappMessageId}`);
 
     // Save AI response to database with WhatsApp message ID
     const aiMessage = await Message.create({
@@ -478,7 +474,7 @@ async function handleInteractiveMessage(messageObject, phoneNumber, conversation
         buttonId,
         title
       };
-      console.log(`   Button clicked: "${title}" (ID: ${buttonId})`);
+      console.log(`   Button clicked: ${buttonId}`);
 
       // Check if this is a resolution confirmation button
       if (buttonId.startsWith('confirm_resolved_') || buttonId.startsWith('not_resolved_')) {
@@ -514,7 +510,7 @@ async function handleInteractiveMessage(messageObject, phoneNumber, conversation
         title,
         description
       };
-      console.log(`   List item selected: "${title}" (ID: ${listItemId})`);
+      console.log(`   List item selected: ${listItemId}`);
     } else if (interactiveType === 'nfm_reply') {
       // Flow response (new WhatsApp feature)
       messageText = interactive.nfm_reply?.body || 'Flow response received';
@@ -536,7 +532,7 @@ async function handleInteractiveMessage(messageObject, phoneNumber, conversation
     // Find customer
     const customer = await Customer.findOne({ phoneNumber });
     if (!customer) {
-      console.error(`   Customer not found: ${phoneNumber}`);
+      console.error(`   Customer not found: ${maskPhone(phoneNumber)}`);
       return;
     }
 
@@ -630,7 +626,6 @@ async function handleButtonMessage(messageObject, phoneNumber) {
  */
 function handleUnknownMessage(messageType, messageObject) {
   console.log("⚠️ Unknown message type:", messageType);
-  console.log({ messageObject });
 }
 
 module.exports = {

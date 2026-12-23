@@ -11,8 +11,6 @@ const getTextData = (textResponse, number) => {
 
   const dataObject = buildTextJSON(textResponse, number);
 
-  console.log({ dataObject });
-
   return dataObject;
 };
 

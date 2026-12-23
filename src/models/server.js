@@ -4,6 +4,7 @@ const { dbConnection } = require("../database/config");
 const bodyParser = require("body-parser");
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { parseJsonKeepingRawBody } = require('../middleware/webhookSignatureMiddleware');
 require('dotenv').config()
 
 
@@ -51,7 +52,7 @@ class Server {
     this.app.use(express.static("public"));
     const frontendPath = path.join(__dirname, '../../frontend/dist/frontend/browser');
     this.app.use(express.static(frontendPath));
-    this.app.use(express.json());
+    this.app.use(parseJsonKeepingRawBody);
 
 
     // Helmet sets X-Content-Type-Options, X-Frame-Options, HSTS, CSP and more

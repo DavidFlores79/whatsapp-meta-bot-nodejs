@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const templateService = require('../services/templateService');
 const Template = require('../models/Template');
 const Customer = require('../models/Customer');
@@ -382,7 +383,7 @@ const sendTemplateBulk = async (req, res) => {
                 await new Promise(resolve => setTimeout(resolve, 1000));
 
             } catch (error) {
-                console.error(`Error sending template to ${customer.phoneNumber}:`, error);
+                console.error(`Error sending template to ${maskPhone(customer.phoneNumber)}:`, error);
                 results.failed++;
                 results.errors.push({
                     customer: customer.phoneNumber,

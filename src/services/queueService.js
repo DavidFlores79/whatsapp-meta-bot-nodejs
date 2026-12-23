@@ -6,6 +6,7 @@
  * processed together as one context to the AI assistant.
  */
 
+const { maskPhone } = require('../shared/logHelper');
 const openaiService = require("./openaiService");
 const whatsappService = require("./whatsappService");
 const { buildTextJSON } = require("../shared/whatsappModels");
@@ -46,7 +47,7 @@ function queueUserMessage(userId, messageText, messageId, messageType, messageOb
     customerId: customerId
   });
 
-  console.log(`📥 Message queued for ${userId}. Queue size: ${userQueues.get(userId).length}`);
+  console.log(`📥 Message queued for ${maskPhone(userId)}. Queue size: ${userQueues.get(userId).length}`);
 
   // Clear existing timer (reset the wait window)
   if (queueTimers.has(userId)) {
@@ -73,7 +74,7 @@ async function processUserQueue(userId) {
     return;
   }
 
-  console.log(`\n🚀 PROCESSING QUEUE for ${userId} - ${messagesToProcess.length} message(s)`);
+  console.log(`\n🚀 PROCESSING QUEUE for ${maskPhone(userId)} - ${messagesToProcess.length} message(s)`);
 
   try {
     // Get conversationId from first message
@@ -89,8 +90,7 @@ async function processUserQueue(userId) {
       .filter(text => text) // Remove undefined/null
       .join('\n\n'); // Separate with double newline
 
-    console.log(`📝 Combined message (${combinedText.length} chars):`);
-    console.log(`   "${combinedText.substring(0, 100)}${combinedText.length > 100 ? '...' : ''}"`);
+    console.log(`📝 Combined message (${combinedText.length} chars)`);
 
     // CHECK FOR RECENTLY RESOLVED TICKETS - Auto-reopen if customer responds
     await checkAndReopenResolvedTickets(conversationId, messagesToProcess[0].customerId, combinedText);
@@ -283,12 +283,11 @@ async function processUserQueue(userId) {
     const replyPayload = buildTextJSON(userId, aiReply);
     console.log(`📤 Sending to WhatsApp API...`);
     const sendResult = await whatsappService.sendWhatsappResponse(replyPayload);
-    console.log(`📤 WhatsApp API response:`, JSON.stringify(sendResult));
     const whatsappMessageId = sendResult?.messageId;
 
-    console.log(`✅ Single AI response sent to ${userId} for ${messagesToProcess.length} message(s)`);
+    console.log(`✅ Single AI response sent to ${maskPhone(userId)} for ${messagesToProcess.length} message(s)`);
     console.log(`📤 AI message whatsappMessageId: ${whatsappMessageId}`);
-    console.log(`🔓 Queue processing finished for ${userId}\n`);
+    console.log(`🔓 Queue processing finished for ${maskPhone(userId)}\n`);
 
     // Update conversation stats
     if (conversationId) {
@@ -342,7 +341,7 @@ async function processUserQueue(userId) {
     }
 
   } catch (err) {
-    console.error(`❌ Error processing queue for ${userId}:`, err);
+    console.error(`❌ Error processing queue for ${maskPhone(userId)}:`, err);
 
     // Send error message to user
     const errorPayload = buildTextJSON(userId, "Lo siento, tuve un problema procesando tu mensaje. ¿Podrías intentarlo de nuevo?");

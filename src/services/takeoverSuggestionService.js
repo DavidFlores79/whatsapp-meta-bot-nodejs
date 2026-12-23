@@ -104,11 +104,13 @@ Respond with ONLY a JSON object:
         );
 
         const analysis = JSON.parse(response);
-        console.log(`🤖 AI Analysis for human help request:`, analysis);
+        console.log(`🤖 AI Analysis for human help request: wants_human=${analysis.wants_human}, confidence=${analysis.confidence}, urgency=${analysis.urgency}`);
         
         return analysis;
     } catch (error) {
-        console.error("❌ Error in AI detection:", error.message);
+        // A JSON error quotes the AI answer, which can contain the customer's message
+        const reason = error instanceof SyntaxError ? 'invalid JSON from AI' : error.message;
+        console.error("❌ Error in AI detection:", reason);
         // Fallback to keyword detection
         return {
             wants_human: false,
@@ -149,7 +151,7 @@ async function analyzeForTakeover(conversationId, messageContent, aiResponse = n
         triggers.push(`ai_detected_request (${aiDetection.confidence}% confidence)`);
         suggestionScore += Math.min(aiDetection.confidence, 70);
         
-        console.log(`🤖 AI detected human help request: ${aiDetection.reason}`);
+        console.log('🤖 AI detected human help request');
         console.log(`   Urgency: ${aiDetection.urgency}, Confidence: ${aiDetection.confidence}%`);
     }
 
@@ -333,7 +335,7 @@ async function createTakeoverSuggestion(conversation, triggers, score, aiAnalysi
     console.log(`   Triggers: ${triggers.join(', ')}`);
     console.log(`   Score: ${score}`);
     if (aiAnalysis) {
-        console.log(`   AI Analysis: ${aiAnalysis.reason} (${aiAnalysis.confidence}% confidence)`);
+        console.log(`   AI Analysis: ${aiAnalysis.confidence}% confidence`);
     }
 
     return suggestion;

@@ -10,6 +10,7 @@
  * @module services/ecommerceIntegrationService
  */
 
+const { maskPhone } = require('../shared/logHelper');
 const axios = require('axios');
 
 // E-commerce compatible preset IDs
@@ -354,7 +355,7 @@ class EcommerceIntegrationService {
 
             return [];
         } catch (error) {
-            console.error(`❌ Error fetching orders for phone ${phoneNumber}:`, error.message);
+            console.error(`❌ Error fetching orders for phone ${maskPhone(phoneNumber)}:`, error.message);
             return [];
         }
     }
@@ -385,7 +386,7 @@ class EcommerceIntegrationService {
 
             return [];
         } catch (error) {
-            console.error(`❌ Error fetching orders for email ${email}:`, error.message);
+            console.error(`❌ Error fetching orders by email:`, error.message);
             return [];
         }
     }
@@ -447,7 +448,7 @@ class EcommerceIntegrationService {
 
             return null;
         } catch (error) {
-            console.error(`❌ Error finding customer by phone ${phoneNumber}:`, error.message);
+            console.error(`❌ Error finding customer by phone ${maskPhone(phoneNumber)}:`, error.message);
             return null;
         }
     }
@@ -481,7 +482,7 @@ class EcommerceIntegrationService {
 
             return null;
         } catch (error) {
-            console.error(`❌ Error finding customer by email ${email}:`, error.message);
+            console.error(`❌ Error finding customer by email:`, error.message);
             return null;
         }
     }
@@ -768,7 +769,7 @@ class EcommerceIntegrationService {
                 notes: notes || `Order placed via WhatsApp from ${customerPhone}`
             };
 
-            console.log('📦 Creating order with payload:', JSON.stringify(orderPayload, null, 2));
+            console.log('📦 Creating order');
 
             // Send to e-commerce API
             const response = await this.makeRequest('POST', '/api/orders', orderPayload);

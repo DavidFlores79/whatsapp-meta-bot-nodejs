@@ -1,3 +1,4 @@
+const { maskPhone } = require('../shared/logHelper');
 const { formatNumber } = require('../shared/processMessage');
 const templateMessageService = require('./templateMessageService');
 
@@ -76,9 +77,9 @@ const sendAssignmentNotification = async (agent, customer, conversation = null) 
             { type: 'text', text: dashboardName }
         ];
 
-        console.log(`📤 Sending assignment notification to agent ${agent.email} (${agentPhone})`);
+        console.log(`📤 Sending assignment notification to agent ${agent.email} (${maskPhone(agentPhone)})`);
         console.log(`   Template: ${templateName} (${languageCode})`);
-        console.log(`   Customer: ${customerName} (${customerPhone})`);
+        console.log(`   Customer: ${maskPhone(customerPhone)}`);
         console.log(`   Priority: ${priorityText}`);
         console.log(`   Dashboard: ${dashboardName}`);
 
