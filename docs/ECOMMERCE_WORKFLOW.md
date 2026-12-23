@@ -123,7 +123,6 @@ Customer: "CONFIRM"
 
 AI uses: create_ecommerce_order
 Parameters:
-  - customer_phone: "529991234567"
   - customer_name: "Giovanni Rossi"
   - customer_email: "giovanni@example.com"
   - items: [
@@ -162,8 +161,7 @@ Customer (later): "Where's my order #ORD-2026-00123?"
 
 AI uses: get_ecommerce_order
 Parameters:
-  - search_type: "order_id"
-  - search_value: "ORD-2026-00123"
+  - order_id: "ORD-2026-00123"
 
 Response:
 ┌────────────────────────────────────────────┐
