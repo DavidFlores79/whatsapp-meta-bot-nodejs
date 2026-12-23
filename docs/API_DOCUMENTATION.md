@@ -1236,8 +1236,7 @@ Content-Type: application/json
 ```javascript
 {
   function: "create_ecommerce_order",
-  arguments: {
-    customer_phone: "529991234567",
+  arguments: {  // the phone is always the customer's WhatsApp number
     customer_name: "Giovanni Rossi",
     customer_email: "giovanni@example.com",
     items: [{
@@ -1293,8 +1292,7 @@ Content-Type: application/json
 {
   function: "get_ecommerce_order",
   arguments: {
-    search_type: "order_id",  // or "phone", "email"
-    search_value: "ORD-2026-00123",
+    order_id: "ORD-2026-00123",  // leave it out to get the most recent orders
     include_items: true
   }
 }
@@ -1338,9 +1336,7 @@ Content-Type: application/json
 ```javascript
 {
   function: "get_active_orders",
-  arguments: {
-    customer_phone: "529991234567"
-  }
+  arguments: {}  // always uses the customer's WhatsApp number
 }
 ```
 

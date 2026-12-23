@@ -202,13 +202,15 @@ class TicketService {
         const ticket = await this.findTicketByAnyId(id);
         if (!ticket) return null;
 
-        return ticket
-            .populate('customerId', 'firstName lastName phoneNumber email')
-            .populate('conversationId')
-            .populate('assignedAgent', 'firstName lastName email')
-            .populate('escalatedTo', 'firstName lastName email')
-            .populate('resolution.resolvedBy', 'firstName lastName email')
-            .populate('notes.agent', 'firstName lastName');
+        // populate() on a document returns a promise, so it can't be chained
+        return ticket.populate([
+            { path: 'customerId', select: 'firstName lastName phoneNumber email' },
+            { path: 'conversationId' },
+            { path: 'assignedAgent', select: 'firstName lastName email' },
+            { path: 'escalatedTo', select: 'firstName lastName email' },
+            { path: 'resolution.resolvedBy', select: 'firstName lastName email' },
+            { path: 'notes.agent', select: 'firstName lastName' }
+        ]);
     }
 
     /**

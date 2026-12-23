@@ -52,17 +52,13 @@ const TICKET_TOOLS = [
     {
         type: 'function',
         name: 'get_ticket_information',
-        description: 'Retrieves ticket information for the customer. The current customer\'s phone is already known — do NOT ask for it unless they explicitly want to search by a different number. To look up a specific ticket, just ask for the ticket ID. To list recent tickets, set lookup_recent to true. Either ticket_id OR lookup_recent is sufficient to call this tool — never require both.',
+        description: 'Retrieves ticket information for the customer. It only finds the current customer\'s own tickets, using their WhatsApp number, so do NOT ask for a phone number. To look up a specific ticket, just ask for the ticket ID. To list recent tickets, set lookup_recent to true. Either ticket_id OR lookup_recent is sufficient to call this tool — never require both.',
         parameters: {
             type: 'object',
             properties: {
                 ticket_id: {
                     type: 'string',
                     description: 'Specific ticket ID to look up (e.g. LUX-2025-000042)'
-                },
-                phone_number: {
-                    type: 'string',
-                    description: 'Phone number to search tickets for. OPTIONAL — already defaults to the current customer\'s number. Only provide this if the customer explicitly asks to search by a different phone number.'
                 },
                 lookup_recent: {
                     type: 'boolean',
@@ -120,10 +116,6 @@ const ECOMMERCE_TOOLS = [
         parameters: {
             type: 'object',
             properties: {
-                customer_phone: {
-                    type: 'string',
-                    description: 'Customer\'s WhatsApp phone number'
-                },
                 customer_name: {
                     type: 'string',
                     description: 'Customer name (optional if already on file)'
@@ -169,46 +161,36 @@ const ECOMMERCE_TOOLS = [
                     description: 'Special instructions or notes for the order (allergies, preferences, etc.)'
                 }
             },
-            required: ['customer_phone', 'items']
+            required: ['items']
         }
     },
     {
         type: 'function',
         name: 'get_ecommerce_order',
-        description: 'Looks up one or more orders by order ID, phone number, or email address.',
+        description: 'Looks up the current customer\'s own orders, using their WhatsApp number. Do NOT ask for a phone number or email.',
         parameters: {
             type: 'object',
             properties: {
-                search_type: {
+                order_id: {
                     type: 'string',
-                    enum: ['order_id', 'phone', 'email'],
-                    description: 'How to search for the order'
-                },
-                search_value: {
-                    type: 'string',
-                    description: 'The order ID, phone number, or email to search for'
+                    description: 'Order ID to look up. Leave it out to get the most recent orders.'
                 },
                 include_items: {
                     type: 'boolean',
                     description: 'Whether to include the list of items in each order (default: true)'
                 }
             },
-            required: ['search_type', 'search_value']
+            required: []
         }
     },
     {
         type: 'function',
         name: 'get_active_orders',
-        description: 'Returns all pending or in-progress orders for a customer phone number.',
+        description: 'Returns the current customer\'s own pending or in-progress orders.',
         parameters: {
             type: 'object',
-            properties: {
-                phone: {
-                    type: 'string',
-                    description: 'Customer\'s phone number'
-                }
-            },
-            required: ['phone']
+            properties: {},
+            required: []
         }
     }
 ];
@@ -261,17 +243,13 @@ const HEALTHCARE_TOOLS = [
     {
         type: 'function',
         name: 'get_clinical_analysis_results',
-        description: 'Retrieves the status or results of a clinical analysis request for a patient. ONLY call after the patient confirms the reference number or phone number to search. NEVER interpret or explain the result values — only report them and recommend consulting a doctor.',
+        description: 'Retrieves the status or results of a clinical analysis request for a patient. It only finds the current patient\'s own requests, using their WhatsApp number. NEVER interpret or explain the result values — only report them and recommend consulting a doctor.',
         parameters: {
             type: 'object',
             properties: {
                 reference_number: {
                     type: 'string',
                     description: 'Clinical analysis reference number (e.g. CLN-2025-000042)'
-                },
-                patient_phone: {
-                    type: 'string',
-                    description: 'Patient phone number to look up analyses by — defaults to the current user\'s number'
                 },
                 lookup_recent: {
                     type: 'boolean',

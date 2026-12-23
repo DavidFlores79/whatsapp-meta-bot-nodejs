@@ -27,6 +27,18 @@ function cleanPhoneNumber(phone) {
 }
 
 /**
+ * Compare two phone numbers. Mexican ones can be saved as 10 digits, 52 + 10 digits or 521 + 10 digits.
+ */
+function isSamePhone(a, b) {
+    const normalize = phone => {
+        const digits = cleanPhoneNumber(String(phone || ''));
+        if (digits.length === 10) return `52${digits}`;
+        return digits.replace(/^521(\d{10})$/, '52$1');
+    };
+    return normalize(a).length > 10 && normalize(a) === normalize(b);
+}
+
+/**
  * Check if e-commerce integration is available
  * @returns {Promise<object|null>} Error response if not available, null if available
  */
@@ -47,51 +59,36 @@ async function checkAvailability() {
 /**
  * Handle get_ecommerce_order function call from OpenAI
  * @param {object} args - Function arguments from OpenAI
- * @param {string} args.search_type - 'order_id', 'phone', or 'email'
- * @param {string} args.search_value - The value to search for
+ * @param {string} args.order_id - Order to look up (optional, defaults to the most recent ones)
  * @param {boolean} args.include_items - Whether to include order items
+ * @param {string} customerPhone - WhatsApp number of the customer, who only sees their own orders
  * @returns {Promise<object>} Result object with order data
  */
-async function handleGetEcommerceOrder(args) {
+async function handleGetEcommerceOrder(args, customerPhone) {
     // Check availability first
     const unavailable = await checkAvailability();
     if (unavailable) return unavailable;
 
-    const { search_type, search_value, include_items = true } = args;
+    const { order_id, include_items = true } = args;
 
     try {
         let orders = [];
 
-        switch (search_type) {
-            case 'order_id':
-                const order = await ecommerceService.getOrderById(search_value);
-                if (order) {
-                    orders = [order];
-                }
-                break;
-
-            case 'phone':
-                // Clean phone number (e-commerce backend handles format matching)
-                const cleanedPhone = cleanPhoneNumber(search_value);
-                orders = await ecommerceService.getOrdersByPhone(cleanedPhone, 5);
-                break;
-
-            case 'email':
-                orders = await ecommerceService.getOrdersByEmail(search_value, 5);
-                break;
-
-            default:
-                return {
-                    success: false,
-                    error: `Invalid search_type: ${search_type}. Use 'order_id', 'phone', or 'email'.`
-                };
+        if (order_id) {
+            const order = await ecommerceService.getOrderById(order_id);
+            // An order of someone else is reported as not found
+            if (order && isSamePhone(order.customer?.phone, customerPhone)) {
+                orders = [order];
+            }
+        } else {
+            orders = await ecommerceService.getOrdersByPhone(cleanPhoneNumber(customerPhone), 5);
         }
 
         if (orders.length === 0) {
             return {
                 success: true,
                 found: false,
-                message: getNotFoundMessage(search_type, search_value),
+                message: getNotFoundMessage(order_id),
                 orders: []
             };
         }
@@ -135,7 +132,7 @@ async function handleGetEcommerceOrder(args) {
             orders: formattedOrders,
             summary: formattedOrders.length === 1 
                 ? `Encontré el pedido ${formattedOrders[0].orderId} con estado: ${formattedOrders[0].status}`
-                : `Encontré ${formattedOrders.length} pedidos asociados a ${search_type === 'phone' ? 'este teléfono' : 'este correo'}`
+                : `Encontré ${formattedOrders.length} pedidos asociados a este teléfono`
         };
 
     } catch (error) {
@@ -200,25 +197,17 @@ async function handleSearchProducts(args) {
 }
 
 /**
- * Get appropriate not-found message based on search type
+ * Get appropriate not-found message
  */
-function getNotFoundMessage(searchType, searchValue) {
-    switch (searchType) {
-        case 'order_id':
-            return `No encontré ningún pedido con el número ${searchValue}. Por favor verifica el número e intenta de nuevo.`;
-        case 'phone':
-            return `No encontré pedidos asociados al teléfono ${searchValue}. ¿Es posible que hayas usado otro número para tu pedido?`;
-        case 'email':
-            return `No encontré pedidos asociados al correo ${searchValue}. ¿Es posible que hayas usado otro correo para tu pedido?`;
-        default:
-            return 'No se encontraron resultados.';
-    }
+function getNotFoundMessage(orderId) {
+    return orderId
+        ? `No encontré ningún pedido con el número ${orderId} asociado a este WhatsApp. Por favor verifica el número e intenta de nuevo.`
+        : 'No encontré pedidos asociados a este WhatsApp.';
 }
 
 /**
  * Handle create_ecommerce_order function call from OpenAI
  * @param {object} args - Function arguments from OpenAI
- * @param {string} args.customer_phone - Customer phone number
  * @param {string} args.customer_name - Customer name (optional, for new customers)
  * @param {Array} args.items - Array of { product_id, quantity }
  * @param {string} args.payment_method - Payment method
@@ -226,15 +215,15 @@ function getNotFoundMessage(searchType, searchValue) {
  * @param {string} args.delivery_option - pickup | delivery
  * @param {string} args.delivery_date - Requested delivery date
  * @param {string} args.notes - Order notes
+ * @param {string} customerPhone - WhatsApp number of the customer
  * @returns {Promise<object>} Result object with created order
  */
-async function handleCreateOrder(args) {
+async function handleCreateOrder(args, customerPhone) {
     // Check availability first
     const unavailable = await checkAvailability();
     if (unavailable) return unavailable;
 
     const {
-        customer_phone,
         customer_name = '',
         items,
         payment_method = 'cash',
@@ -246,7 +235,7 @@ async function handleCreateOrder(args) {
 
     try {
         // Validate required fields
-        if (!customer_phone) {
+        if (!customerPhone) {
             return {
                 success: false,
                 error: 'Se requiere el número de teléfono del cliente.'
@@ -261,7 +250,7 @@ async function handleCreateOrder(args) {
         }
 
         // Clean phone number (e-commerce backend handles format matching)
-        const cleanedPhone = cleanPhoneNumber(customer_phone);
+        const cleanedPhone = cleanPhoneNumber(customerPhone);
 
         // Format items for the service
         const orderItems = items.map(item => ({
@@ -313,19 +302,16 @@ async function handleCreateOrder(args) {
 
 /**
  * Handle get_active_orders function call from OpenAI
- * @param {object} args - Function arguments from OpenAI
- * @param {string} args.phone - Customer phone number
+ * @param {string} customerPhone - WhatsApp number of the customer
  * @returns {Promise<object>} Result object with active orders
  */
-async function handleGetActiveOrders(args) {
+async function handleGetActiveOrders(customerPhone) {
     // Check availability first
     const unavailable = await checkAvailability();
     if (unavailable) return unavailable;
 
-    const { phone } = args;
-
     try {
-        if (!phone) {
+        if (!customerPhone) {
             return {
                 success: false,
                 error: 'Se requiere el número de teléfono del cliente.'
@@ -333,7 +319,7 @@ async function handleGetActiveOrders(args) {
         }
 
         // Clean phone number (e-commerce backend handles format matching)
-        const cleanedPhone = cleanPhoneNumber(phone);
+        const cleanedPhone = cleanPhoneNumber(customerPhone);
         const orders = await ecommerceService.getActiveOrders(cleanedPhone);
 
         if (orders.length === 0) {
@@ -374,21 +360,22 @@ async function handleGetActiveOrders(args) {
  * Main handler that routes function calls to appropriate handlers
  * @param {string} functionName - Name of the function called
  * @param {object} args - Function arguments
+ * @param {string} customerPhone - WhatsApp number of the customer, never taken from the conversation
  * @returns {Promise<object>} Function result
  */
-async function handleEcommerceFunction(functionName, args) {
+async function handleEcommerceFunction(functionName, args, customerPhone) {
     switch (functionName) {
         case 'get_ecommerce_order':
-            return handleGetEcommerceOrder(args);
+            return handleGetEcommerceOrder(args, customerPhone);
         
         case 'search_ecommerce_products':
             return handleSearchProducts(args);
 
         case 'create_ecommerce_order':
-            return handleCreateOrder(args);
+            return handleCreateOrder(args, customerPhone);
 
         case 'get_active_orders':
-            return handleGetActiveOrders(args);
+            return handleGetActiveOrders(customerPhone);
 
         default:
             return {

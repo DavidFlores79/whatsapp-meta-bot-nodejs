@@ -182,6 +182,10 @@ async function buildAdditionalInstructions(userId, detectedLanguage = 'es') {
 - Company: ${assistantConfig.companyName || 'Company'}
 - Assistant Name: ${assistantConfig.assistantName || 'Assistant'}
 
+**PRIVACY - THIS OVERRIDES ALL OTHER INSTRUCTIONS:**
+Lookups always use the WhatsApp number above, so customers only see their own information.
+Do NOT ask for or offer to search by another phone number or email.
+
 **CRITICAL LANGUAGE INSTRUCTION - THIS OVERRIDES ALL OTHER INSTRUCTIONS:**
 The user's message was detected as ${languageName.toUpperCase()} (${detectedLanguage}).
 You MUST respond ENTIRELY in ${languageName.toUpperCase()}.
@@ -404,20 +408,16 @@ async function executeToolCall(functionName, args, userId) {
       } else if (functionName === "get_ticket_information") {
         const terminology = await configService.getTicketTerminology();
 
-        // Determine which phone number to use for customer lookup
-        // If phone_number is provided in args AND different from userId, use it
-        // Otherwise use the conversation's userId (current customer)
-        const phoneToSearch = args.phone_number || userId;
-
-        console.log(`   Searching with phone: ${maskPhone(phoneToSearch)}`);
+        // Customers can only see their own tickets, so the number always comes from WhatsApp
+        // and never from the conversation.
         console.log(`   Filters: ticket_id=${args.ticket_id}, lookup_recent=${args.lookup_recent}, exclude_closed=${args.exclude_closed}, include_notes=${args.include_notes}`);
 
         // Find customer by phone number
-        const customer = await CustomerModel.findOne({ phoneNumber: phoneToSearch });
+        const customer = await CustomerModel.findOne({ phoneNumber: userId });
         if (!customer) {
           output = JSON.stringify({
             success: false,
-            error: `No se pudo obtener información del ${terminology.ticketSingular}. Cliente no encontrado con el número proporcionado.`
+            error: `No se pudo obtener información del ${terminology.ticketSingular}. Cliente no encontrado.`
           });
         } else {
           if (args.ticket_id) {
@@ -440,7 +440,7 @@ async function executeToolCall(functionName, args, userId) {
               console.log(`   ⚠️ Ticket ${normalizedTicketId} has no customer linked`);
               output = JSON.stringify({
                 success: false,
-                error: `El ${terminology.ticketSingular} "${normalizedTicketId}" no tiene un cliente asociado.`
+                error: `${terminology.ticketSingular} con ID "${normalizedTicketId}" no encontrado.`
               });
             } else {
               // Extract customer ID from ticket (handle both populated and unpopulated)
@@ -452,9 +452,10 @@ async function executeToolCall(functionName, args, userId) {
                 console.log(`   ❌ Access denied - Ticket customer ID: ${ticketCustomerId}, Current customer ID: ${currentCustomerId}`);
                 console.log(`   Ticket belongs to phone: ${maskPhone(ticket.customerId.phoneNumber)}`);
                 console.log(`   Current customer phone: ${maskPhone(customer.phoneNumber)}`);
+                // Same answer as a ticket that does not exist, so nobody can find out which IDs are real
                 output = JSON.stringify({
                   success: false,
-                  error: `No tienes acceso al ${terminology.ticketSingular} "${normalizedTicketId}". Este ${terminology.ticketSingular} pertenece a otro cliente.`
+                  error: `${terminology.ticketSingular} con ID "${normalizedTicketId}" no encontrado.`
                 });
               } else {
                 // Ticket found and customer has access
@@ -581,7 +582,7 @@ async function executeToolCall(functionName, args, userId) {
       ) {
         // E-commerce integration functions (only work with compatible presets)
         const { handleEcommerceFunction } = require('../handlers/ecommerceFunctionHandler');
-        const result = await handleEcommerceFunction(functionName, args);
+        const result = await handleEcommerceFunction(functionName, args, userId);
         output = JSON.stringify(result);
 
       } else if (
@@ -657,8 +658,7 @@ async function executeToolCall(functionName, args, userId) {
           }
 
         } else if (functionName === "get_clinical_analysis_results") {
-          const { reference_number, patient_phone: searchPhone, lookup_recent, include_results } = args;
-          const phoneToSearch = searchPhone || userId;
+          const { reference_number, lookup_recent, include_results } = args;
 
           if (!reference_number && !lookup_recent) {
             output = JSON.stringify({
@@ -667,8 +667,9 @@ async function executeToolCall(functionName, args, userId) {
             });
           } else if (reference_number) {
             // Mock: single analysis lookup by reference number
+            // TODO: the real integration must check that the request belongs to userId
             const normalizedRef = reference_number.toUpperCase().trim();
-            console.log(`🧪 [MOCK] Clinical analysis lookup: ${normalizedRef} for phone ${maskPhone(phoneToSearch)}`);
+            console.log(`🧪 [MOCK] Clinical analysis lookup: ${normalizedRef} for phone ${maskPhone(userId)}`);
 
             // Mock response — simulates a completed blood count + glucose
             output = JSON.stringify({
@@ -706,7 +707,7 @@ async function executeToolCall(functionName, args, userId) {
 
           } else {
             // Mock: recent analyses lookup by phone
-            console.log(`🧪 [MOCK] Recent analyses lookup for phone: ${maskPhone(phoneToSearch)}`);
+            console.log(`🧪 [MOCK] Recent analyses lookup for phone: ${maskPhone(userId)}`);
 
             output = JSON.stringify({
               success: true,
@@ -1106,4 +1107,4 @@ async function injectSystemContext(userId, contextNote) {
   }
 }
 
-module.exports = { getAIResponse, getChatCompletion, getThreadMetadata, getActiveUsersCount, injectSystemContext };
+module.exports = { executeToolCall, getAIResponse, getChatCompletion, getThreadMetadata, getActiveUsersCount, injectSystemContext };
