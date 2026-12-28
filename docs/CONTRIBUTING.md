@@ -24,7 +24,7 @@ All commits must appear as human-authored work without any AI acknowledgment or 
 ### Getting Started
 
 1. Clone the repository
-2. Install dependencies: `pnpm install`
+2. Install dependencies: `pnpm install --frozen-lockfile`
 3. Copy `.env.example` to `.env` and configure
 4. Run development server: `pnpm run dev`
 
@@ -35,7 +35,7 @@ All commits must appear as human-authored work without any AI acknowledgment or 
 3. **Phone Numbers**: Use `formatNumber()` for Mexico-specific formatting
 4. **Error Handling**: Catch all WhatsApp/OpenAI errors and send user-friendly messages
 5. **Socket.io**: Use `req.io` for real-time event emissions
-6. **Thread Management**: Never disable automatic thread cleanup logic
+6. **AI safety rules**: Never remove or bypass the fixed rules in `src/shared/botSafety.js`
 
 ### Commit Message Format
 
@@ -43,7 +43,7 @@ Follow conventional commits:
 ```
 feat: add user authentication
 fix: resolve webhook verification issue
-refactor: improve thread cleanup logic
+refactor: simplify message queue
 docs: update API documentation
 ```
 
@@ -51,7 +51,8 @@ docs: update API documentation
 
 ### Testing
 
-- Run thread optimization tests: `pnpm run test:threads`
+- Run the unit tests: `pnpm test`
+- After changing the AI rules, instructions or model, run `pnpm run test:jailbreak` (calls the real OpenAI API)
 - Test with WhatsApp Business API sandbox
 - Verify Socket.io events in browser console
 
@@ -59,18 +60,18 @@ docs: update API documentation
 
 When making frontend changes:
 
-1. **Build and prepare**: `pnpm run deploy:prepare`
+1. **Build and copy**: `pnpm -C frontend run build && cp -r frontend/dist/frontend/browser/* public/` (on Windows: `pnpm run deploy:prepare`)
 2. **Commit**: `git commit -m "Your message"`
-3. **Push**: `git push origin feature/crm-implementation`
+3. **Push**: `git push origin feat/universal-ticket-system`
 4. **Deploy on AWS**: `./deploy.sh`
 
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for detailed instructions.
 
-**Important**: Always commit built frontend files (`frontend/dist/` and `public/`) as they're required for production deployment.
+**Important**: Always commit the built files in `public/`: production serves them. `frontend/dist/` is ignored by git.
 
 ### Pull Request Process
 
-1. Create a feature branch from `main`
+1. Create a branch from `feat/universal-ticket-system`, the production branch, and open the PR against it (`main` and `develop` are outdated)
 2. Make your changes following code conventions
 3. Test thoroughly with actual WhatsApp webhooks
 4. Commit with clean, human-authored messages (no AI attribution)
@@ -83,7 +84,7 @@ See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for detailed instructions.
 - [ ] Message builders still return JSON strings
 - [ ] Socket.io middleware intact
 - [ ] Phone formatting logic preserved
-- [ ] Thread cleanup still functional
+- [ ] AI safety rules and reply limits still applied
 - [ ] Commit messages contain NO AI attribution
 - [ ] All tests passing
 
@@ -91,8 +92,8 @@ See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for detailed instructions.
 
 Open an issue for questions about:
 - WhatsApp Cloud API integration
-- OpenAI Assistant configuration
-- Thread management system
+- OpenAI configuration
+- Message queue
 - Socket.io implementation
 
 Thank you for contributing!

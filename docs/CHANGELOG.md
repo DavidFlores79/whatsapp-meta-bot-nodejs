@@ -4,7 +4,43 @@ All notable changes, fixes, and improvements to the WhatsApp Bot project.
 
 ---
 
-## [Unreleased] - December 2025
+## [Unreleased]
+
+### 🤖 AI
+- Moved from the OpenAI Assistants API to the Responses API, with one conversation per customer. `OPENAI_ASSISTANT_ID` is no longer used; set `OPENAI_MODEL` instead
+- Each business preset only gets its own tools
+- Fixed safety rules that CRM settings can't remove, and AI reply limits per customer (30 per hour, 100 per day)
+- Messages sent while the assistant is answering are saved at once and answered once, in order
+- Button and list replies are handled like text
+
+### 🔒 Security
+- Webhook events are checked against Meta's signature when `WHATSAPP_APP_SECRET` is set
+- Ticket and order lookups only use the current customer's WhatsApp number
+- Security headers, rate limits and a configurable CORS origin (`ALLOWED_ORIGIN`)
+- `/info` requires an agent token
+- `create-admin` works again on new databases and needs `ADMIN_PHONE`
+- `reset-admin` asks for the new password instead of using a fixed one
+- Shorter logs without request details, and updated vulnerable dependencies
+
+### 💼 CRM
+- Agents can change their password in the account settings
+- WhatsApp-style avatars with initials
+- The auto-timeout job pauses when no agents are connected
+- Scrolling fixes on small screens
+
+### 🔧 Development and deployment
+- Moved from npm to pnpm. Servers need pnpm, and `deploy.sh` installs dependencies with it
+- The built frontend is only committed in `public/`; `frontend/dist/` is no longer tracked
+- Documentation updated for the current production branch
+
+---
+
+## [2.0.0] - February 7, 2026
+
+### 🛒 E-commerce and business types
+- Order panel for agents, with order updates sent through WhatsApp templates
+- Tickets are separated by business type
+- Sound, desktop and vibration notifications for agents
 
 ### 🎫 Universal Ticket System
 
@@ -176,7 +212,7 @@ Complete modular architecture with separation of concerns:
 
 ---
 
-## [2.0.0] - November 6, 2025
+## Before 1.0.0 - November 6, 2025
 
 ### 🎉 Major Refactoring & Code Cleanup
 

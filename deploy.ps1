@@ -6,7 +6,7 @@ Write-Host "🚀 Starting deployment process..." -ForegroundColor Green
 # 1. Build frontend
 Write-Host "`n📦 Building frontend..." -ForegroundColor Cyan
 Set-Location frontend
-npm run build
+pnpm run build
 if ($LASTEXITCODE -ne 0) {
     Write-Host "❌ Build failed!" -ForegroundColor Red
     Set-Location ..
@@ -20,7 +20,7 @@ Copy-Item -Path "frontend\dist\frontend\browser\*" -Destination "public\" -Recur
 
 # 3. Stage changes
 Write-Host "`n📝 Staging changes..." -ForegroundColor Cyan
-git add frontend/dist public frontend/src
+git add public frontend/src
 
 # 4. Show status
 Write-Host "`n📊 Git status:" -ForegroundColor Cyan
@@ -30,8 +30,7 @@ Write-Host "`n✅ Deployment preparation complete!" -ForegroundColor Green
 Write-Host "`nNext steps:" -ForegroundColor Yellow
 Write-Host "  1. Review changes above"
 Write-Host "  2. Run: git commit -m 'Your commit message'"
-Write-Host "  3. Run: git push origin feature/crm-implementation"
+Write-Host "  3. Run: git push origin feat/universal-ticket-system"
 Write-Host "`nOn AWS server, run:" -ForegroundColor Yellow
-Write-Host "  sudo chown -R ubuntu:ubuntu /var/www/whatsapp-meta-bot-nodejs"
-Write-Host "  git pull origin feature/crm-implementation"
-Write-Host "  pm2 restart all"
+Write-Host "  cd /var/www/whatsapp-meta-bot-nodejs"
+Write-Host "  ./deploy.sh"

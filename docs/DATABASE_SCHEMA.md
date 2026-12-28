@@ -5,6 +5,9 @@ This document outlines the MongoDB database schema design for transforming the W
 
 ## Existing Schema (Keep & Modify)
 
+> These are the original design notes, and the code has changed since. The current models are in `src/models/`.
+> For example, `UserThread` was not renamed, and it now stores the OpenAI conversation in `conversationId`; `threadId` is a legacy field.
+
 ### UserThread (Rename to ConversationThread)
 ```javascript
 // Current schema - to be renamed and enhanced

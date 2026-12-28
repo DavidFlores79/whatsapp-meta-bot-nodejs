@@ -34,7 +34,7 @@ fi
 if [ "$FRONTEND_CHANGED" = true ]; then
     echo "🔨 Building frontend..."
     cd frontend
-    npm run build
+    pnpm run build
     if [ $? -ne 0 ]; then
         echo "❌ Frontend build failed!"
         exit 1

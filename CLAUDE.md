@@ -4,43 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-WhatsApp bot with AI-powered responses and CRM system. Processes WhatsApp Cloud webhook events and integrates with OpenAI Assistant API for intelligent conversations. Includes Angular frontend for agent management.
+WhatsApp bot with AI-powered responses and CRM system. Processes WhatsApp Cloud webhook events and integrates with the OpenAI Responses API for intelligent conversations. Includes Angular frontend for agent management.
 
-**Tech Stack**: Node.js (≥22.0.0) + Express + MongoDB + Socket.io + OpenAI Assistant | Angular 21 + Tailwind CSS
+**Production branch**: `feat/universal-ticket-system`. Branch from it and open PRs against it; `main` and `develop` are outdated.
+
+**Tech Stack**: Node.js (≥22.0.0) + Express + MongoDB + Socket.io + OpenAI Responses API | Angular 21 + Tailwind CSS
 
 ## Development Commands
 
-### Backend
 ```bash
-npm run dev          # Development with nodemon (watches src/)
-npm start            # Production
-npm run test:threads # Test OpenAI thread optimization
-npm run create-admin # Create admin agent
-npm run reset-admin  # Reset admin password
+pnpm install --frozen-lockfile   # Backend and frontend dependencies (pnpm workspace)
+pnpm run dev                     # Backend with nodemon
+pnpm start                       # Production
+pnpm test                        # Backend unit tests
+pnpm run create-admin            # Create admin agent
+pnpm run reset-admin             # Reset an agent password
+pnpm -C frontend run build       # Build the frontend into frontend/dist/frontend/browser/
 ```
 
-### Frontend
-```bash
-cd frontend && npm start   # Dev server (ng serve)
-cd frontend && npm run build   # Production build (outputs to dist/frontend/browser/)
-cd frontend && npm run watch   # Build with watch mode
-```
-
-### Full Stack Build
-```bash
-npm run build         # Builds frontend Angular app (cross-platform)
-npm run build:install # Install all dependencies + build (fresh setup)
-```
+`pnpm run build` does nothing on purpose: the server uses the built files committed in `public/`.
 
 ### Deployment
 ```bash
-# Windows
-npm run deploy:prepare   # Build + run PowerShell deployment script
-
-# Linux/Mac
-npm run deploy:prepare:unix   # Build + run Bash deployment script
-# Or manually: ./deploy.sh
+./deploy.sh               # On the server
+pnpm run deploy:prepare   # On Windows, before pushing: build, copy to public/ and stage
 ```
+
+`pnpm run deploy:prepare:unix` runs the server script, so don't use it locally. See `docs/DEPLOYMENT_GUIDE.md`.
 
 ## High-Level Architecture
 
@@ -48,7 +38,7 @@ npm run deploy:prepare:unix   # Build + run Bash deployment script
 1. **WhatsApp webhook** → `POST /api/v2/` → `whatsappController.js`
 2. **Message routing** → `messageHandlers.js` → `queueService.js` (deduplicates, batches)
 3. **Queue processing** → checks conversation status → routes to AI or agent
-4. **AI path**: `openaiService.js` (manages per-user threads) → WhatsApp API
+4. **AI path**: `openaiService.js` (one OpenAI conversation per user) → WhatsApp API
 5. **Agent path**: Stored in DB → Socket.io → Frontend → Agent response → WhatsApp API
 
 ### Critical Components
@@ -56,23 +46,23 @@ npm run deploy:prepare:unix   # Build + run Bash deployment script
 **Server Initialization** (`src/models/server.js`):
 - Constructor immediately starts HTTP server and Socket.io (listen() is a no-op)
 - Attaches `req.io` to all requests for Socket.io emission
-- Serves Angular static files from `frontend/dist/frontend/browser/`
-- Starts `autoTimeoutService` background process
+- Serves Angular static files from `public/` first, then `frontend/dist/frontend/browser/`
+- `autoTimeoutService` starts paused; `socket.js` resumes it while agents are connected
 - Initializes ticket system with LUXFREE defaults on first run (`initializeTicketSystem()`)
 - **Route structure**: `/api/v2/*` (WhatsApp, agents, conversations, customers, templates, tickets, config) + `/health` + `/info`
 
-**OpenAI Thread Management** (`src/services/openaiService.js`):
-- **Dual persistence**: In-memory Map + MongoDB (UserThread model)
-- **Per-user threads**: Phone number = userId = thread key
-- **Auto-cleanup**: Keeps last 10 messages per thread, triggers at 15 messages
-- **Token optimization**: Reduces OpenAI costs 70%+ by preventing unlimited context
-- **Tool calling**: Assistant can execute `create_ticket_report()`, `get_ticket_information()`
-- **Race condition protection**: Concurrent requests for same user are queued to prevent thread conflicts
-- **Message ordering**: Ensures messages are processed in the order received per user
+**OpenAI Conversations** (`src/services/openaiService.js`):
+- **Responses API**: replaced the Assistants API. Instructions and tools are sent with each request, not stored in OpenAI
+- **Per-user conversations**: Phone number = userId, kept in an in-memory Map + MongoDB (UserThread model)
+- **Long conversations**: shortened by OpenAI (`truncation: 'auto'`)
+- **Tools by preset** (`shared/toolDefinitions.js`): luxfree = tickets, ecommerce = orders + tickets, restaurant = orders, healthcare = clinical analysis
+- **Safety** (`shared/botSafety.js`): fixed rules that CRM settings can't remove; tool results are marked as data and long texts are shortened
+- **Reply limits** (`aiUsageService.js`): 30 per hour and 100 per day per customer
 
 **Message Queue System** (`src/services/queueService.js`):
-- Batches messages per user with configurable wait time (default 3000ms = 3 seconds)
-- Deduplicates using message IDs stored in `Set` with TTL (60 seconds)
+- Batches messages per user with a short wait (2 seconds, `QUEUE_WAIT_TIME`)
+- Messages that arrive while the AI is answering are saved at once and answered next, in order
+- Duplicate webhooks are dropped earlier, by `deduplicationService.js` (5-minute cache)
 - Checks conversation assignment before routing to AI or agent
 - Prevents message fragmentation during rapid user input (burst detection)
 
@@ -83,7 +73,7 @@ npm run deploy:prepare:unix   # Build + run Bash deployment script
 - **Auto-timeout**: `autoTimeoutService.js` auto-resolves inactive conversations (default 24h, configurable per conversation)
 - **Assignment**: `agentAssignmentService.js` assigns conversations to online agents (round-robin)
 - **Message relay**: `agentMessageRelayService.js` sends agent messages to WhatsApp
-- **Background jobs**: Auto-timeout service runs continuously checking for stale conversations
+- **Background jobs**: Auto-timeout only runs while at least one agent is connected
 
 **Universal Ticket System** (`ticketService.js`, `configurationService.js`):
 - **Multi-industry support**: Same codebase serves any business via database configuration
@@ -102,7 +92,7 @@ npm run deploy:prepare:unix   # Build + run Bash deployment script
 ### Data Models
 
 **Core collections**:
-- `UserThread`: OpenAI thread persistence (userId=phone, threadId, messageCount, lastCleanup)
+- `UserThread`: OpenAI conversation per user (userId=phone, conversationId, messageCount; `threadId` is legacy)
 - `Customer`: WhatsApp user profiles (phoneNumber unique, firstName, tags, totalConversations)
 - `Conversation`: Chat sessions (customerId, assignedAgent, status, priority, isAIEnabled)
 - `Message`: Individual messages (conversationId, customerId, agentId, content, messageType)
@@ -127,7 +117,7 @@ npm run deploy:prepare:unix   # Build + run Bash deployment script
 ### Phone Number Format (Mexico-Centric)
 - **Input**: 13-digit (5219991234567) → **Output**: 12-digit (529991234567)
 - Use `formatNumber()` from `src/shared/processMessage.js`
-- Phone number serves as `userId` for OpenAI threads and Customer lookup
+- Phone number serves as `userId` for OpenAI conversations and Customer lookup
 
 ### Message Builders Return JSON Strings
 ```javascript
@@ -175,13 +165,13 @@ try {
    - When modifying ANY files in `frontend/src/`:
      ```bash
      # Step 1: Build frontend locally
-     cd frontend && npm run build && cd ..
+     pnpm -C frontend run build
      
      # Step 2: Copy built files to public
      cp -r frontend/dist/frontend/browser/* public/
      
-     # Step 3: Commit ALL changes (including built files in public/)
-     git add -A
+     # Step 3: Commit source and built files together
+     git add frontend/src public
      git commit -m "your message"
      
      # Step 4: Push to repository
@@ -196,76 +186,33 @@ try {
    - Trust proxy settings (required for rate limiting behind reverse proxy)
    - CORS and security headers
 
-3. **Thread Cleanup Logic**: Don't disable automatic cleanup in `openaiService.js` - critical for cost control
+4. **AI safety**: `SAFETY_RULES` (`shared/botSafety.js`) and the reply limits (`aiUsageService.js`) apply to every AI reply - never remove or bypass them
 
-4. **Message Deduplication**: `processedMessages` Set in `messageHandlers.js` prevents webhook duplicate processing (60s TTL)
+5. **Message Deduplication**: `processedMessages` in `deduplicationService.js` prevents duplicate webhook processing (5-minute cache)
 
-5. **Server Constructor Behavior**: `src/models/server.js` constructor starts server immediately - `listen()` method intentionally does nothing
+6. **Server Constructor Behavior**: `src/models/server.js` constructor starts server immediately - `listen()` method intentionally does nothing
 
 ## Environment Variables
 
-Required in `.env`:
-```env
-# Server
-PORT=5000
-NODE_ENV=production
-MONGODB=mongodb://connection_string
-
-# WhatsApp Cloud API
-WHATSAPP_URI=graph.facebook.com
-WHATSAPP_VERSION=v20.0
-WHATSAPP_PHONE_NUMBER_ID=your_phone_id
-WHATSAPP_BUSINESS_ACCOUNT_ID=your_waba_id
-WHATSAPP_API_TOKEN=your_verify_token
-WHATSAPP_ACCESS_TOKEN=your_access_token
-WHATSAPP_ADMIN=admin_phone_number
-
-# OpenAI
-OPENAI_API_KEY=your_key
-OPENAI_ASSISTANT_ID=your_assistant_id
-
-# JWT Authentication
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=24h
-
-# Security & Rate Limiting
-RATE_LIMIT_MAX=100
-RATE_LIMIT_WINDOW_MS=900000
-```
-
-**Optional variables** (for extended features):
-```env
-# Company/Brand Configuration
-COMPANY_NAME=Luxfree  # Used in WhatsApp notifications (agent assignment templates)
-
-# Image Upload (Cloudinary)
-CLOUDINARY_URL=cloudinary://api_key:api_secret@cloud_name
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-
-# Geocoding (Google Maps API)
-GOOGLE_MAPS_API_KEY=your_google_maps_key
-```
-
-**Notes**:
-- `WHATSAPP_BUSINESS_ACCOUNT_ID` is required for template management - fetch from Meta Business Manager
-- `JWT_SECRET` must be set for agent authentication to work
-- Cloudinary variables are needed for image message handling
-- Google Maps API key enables location message geocoding
+`.env.example` lists every variable; `README.md` explains them. Easy to get wrong:
+- `WHATSAPP_API_TOKEN` calls the WhatsApp API. `WHATSAPP_ACCESS_TOKEN` is the **verify token** typed in Meta when registering the webhook
+- `WHATSAPP_APP_SECRET`: without it, webhook signatures are not checked
+- `WHATSAPP_BUSINESS_ACCOUNT_ID` is required for template management
+- `OPENAI_MODEL` defaults to `gpt-4o-mini`, but `/health` reports OpenAI as not configured when it is missing
+- Rate limits and token lifetimes are set in code, not in `.env`
 
 ## Testing & Debugging
 
-- **Thread optimization**: `node test-thread-optimization.js`
+- **Unit tests**: `pnpm test`
+- **AI safety checks**: `pnpm run test:jailbreak` (calls the real OpenAI API)
 - **Webhook testing**: Use WhatsApp Business API sandbox or ngrok tunnel
-- **Database inspection**: Check `UserThread` collection for cleanup operations
-- **Frontend dev**: Run Angular dev server separately (`cd frontend && npm start`) during development
+- **Frontend dev**: Run Angular dev server separately (`pnpm -C frontend start`) during development
 - **Socket.io debug**: Monitor browser console for real-time events
 - **Health checks**:
   - `GET /health` - Full health check with MongoDB and dependency status
   - `GET /health/ready` - Readiness probe (for load balancers)
   - `GET /health/live` - Liveness probe (for container orchestration)
-  - `GET /info` - Service information and statistics
+  - `GET /info` - Service information and statistics (requires an agent token)
 
 ## Message Type Handlers
 
@@ -273,12 +220,14 @@ Current implementation in `messageHandlers.js`:
 - **text**: Queued → processed by AI or agent based on conversation status
 - **image**: Uploaded to Cloudinary, stored in Message model
 - **location**: Geocoded with Google Maps API
-- **interactive**: Button/list selections (partially implemented)
+- **interactive**: Button/list selections, handled like text
 
 ## Key Services
 
-- **openaiService**: Thread management, AI responses, context cleanup, ticket tool calls
-- **queueService**: Message batching, deduplication, routing
+- **openaiService**: AI responses, per-user conversations, tool calls
+- **queueService**: Message batching, ordering, routing
+- **deduplicationService**: Drops repeated webhooks
+- **aiUsageService**: AI reply limits per customer
 - **agentAssignmentService**: Auto-assign conversations to available agents
 - **takeoverSuggestionService**: Monitors messages, suggests agent takeover
 - **autoTimeoutService**: Background job to resolve stale conversations
@@ -377,7 +326,7 @@ Each preset includes categories, terminology, ID format, and assistant config ta
 
 **get_ticket_information** - Retrieves ticket info:
 - By specific ticketId or recent tickets for customer
-- Security: customers can only access their own tickets
+- Security: lookups always use the current customer's WhatsApp number, never one supplied by the AI
 
 ### Ticket Lifecycle
 **Statuses**: new → open → in_progress → pending_customer → waiting_internal → resolved → closed
@@ -431,13 +380,12 @@ POST   /api/v2/config/reset                # Reset to defaults (LUXFREE)
 - `ticket_resolved` - Ticket marked as resolved
 - `ticket_escalated` - Ticket escalated
 
-### Frontend Components (Pending Implementation)
+### Frontend Components
 - TicketListComponent - Browse, filter, search tickets
 - TicketDetailComponent - View ticket with tabs (overview, notes, related)
 - TicketFormComponent - Create/edit ticket
 - TicketNotesComponent - Timeline of notes and activity
 - TicketStatusBadgeComponent - Visual status indicator
-- SettingsLayoutComponent - Admin settings management (categories, terminology, presets)
 
 ### Default Configuration (LUXFREE)
 - **Company**: LUXFREE (solar panel and lighting installation)
@@ -461,9 +409,9 @@ POST   /api/v2/config/reset                # Reset to defaults (LUXFREE)
 - **Styling**: Tailwind CSS
 - **Real-time**: Socket.io client connects to backend
 - **Auth**: JWT stored in localStorage, attached via HTTP interceptor
-- **Build output**: `frontend/dist/frontend/browser/` served by Express as static files
+- **Build output**: `frontend/dist/frontend/browser/` (ignored by git), copied to `public/`, which Express serves
 - **Routing**: Angular Router handles client-side routes; Express catch-all serves index.html
-- **Pages**: Login, Conversations (chat), Customers, Templates
+- **Pages**: Login, Conversations (chat), Customers, Agents, Tickets, Templates, Reports, Settings
 - **Build compatibility**: Build scripts work cross-platform (Windows/Mac/Linux)
 
 ## Documentation Structure
@@ -476,11 +424,12 @@ POST   /api/v2/config/reset                # Reset to defaults (LUXFREE)
 - `CONTRIBUTING.md` - Contribution guidelines
 - `CHANGELOG.md` - Version history
 - `DEPLOYMENT_GUIDE.md` - Deployment instructions
-- `OPENAI_ASSISTANT_UPDATE_INSTRUCTIONS.md` - OpenAI Assistant configuration guide
-- `OPENAI_FUNCTION_get_ticket_information.json` - OpenAI function definition
+- `archive/` - Old guides, including the retired OpenAI Assistant setup
 - API documentation, implementation guides, testing guides
-- Database schema, thread optimization details
+- Database schema
 - Migration guides, bug fix summaries
 
 **tests/ directory** (test files):
-- Test scripts for various features (agent notification, assignment, etc.)
+- `*.test.js` - Unit tests run by `pnpm test`
+- `jailbreak.eval.js` - AI safety checks
+- `test-*.js` - Manual scripts

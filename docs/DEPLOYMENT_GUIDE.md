@@ -1,210 +1,114 @@
 # Deployment Guide
 
-## Overview
+The Angular frontend is built locally and committed in `public/`, so the server only has to pull, install backend dependencies and restart.
 
-This project uses a pre-built deployment strategy where the Angular frontend is built locally and committed to the repository. This eliminates the need to build on the AWS server, significantly reducing deployment time and server resource requirements.
+**Production branch:** `feat/universal-ticket-system`. `main` and `develop` are outdated: don't deploy them.
 
-## Quick Reference
+These steps are for an Ubuntu server with PM2, which is what `deploy.sh` expects (app in `/var/www/whatsapp-meta-bot-nodejs`, user `ubuntu`, PM2 process `whatsapp`).
 
-### Local Development (Windows)
-```powershell
-# After making frontend changes
-pnpm run deploy:prepare
+## Before pushing
 
-# Review changes, then commit and push
-git commit -m "Your commit message"
-git push origin feature/crm-implementation
-```
+If you changed anything in `frontend/src/`, build it and commit the result with the source:
 
-### AWS Server Deployment (Ubuntu)
 ```bash
-# Deploy latest changes
-./deploy.sh
+pnpm install --frozen-lockfile
+pnpm -C frontend run build
+cp -r frontend/dist/frontend/browser/* public/
+git add frontend/src public
 ```
 
----
+On Windows, `pnpm run deploy:prepare` builds, copies and stages the files for you.
 
-## Detailed Workflow
+Then run the tests, commit and push:
 
-### 1. Making Frontend Changes (Local)
-
-After editing any frontend code in `frontend/src/`:
-
-```powershell
-# Option A: Use the automated script
-pnpm run deploy:prepare
-
-# Option B: Run the PowerShell script directly
-.\deploy.ps1
-
-# Option C: Manual steps
-pnpm run build
-Copy-Item -Path "frontend\dist\frontend\browser\*" -Destination "public\" -Recurse -Force
-git add frontend/dist public frontend/src
+```bash
+pnpm test
+git commit -m "feat: describe the change"
+git push origin feat/universal-ticket-system
 ```
 
-All options will:
-- Build the Angular frontend
-- Copy compiled files to the `public/` folder
-- Stage changes for commit
+Two script names are misleading:
 
-### 2. Commit and Push
+- `pnpm run build` does nothing on purpose, so hosts that always run a build step use the files in `public/`.
+- `pnpm run deploy:prepare:unix` runs `deploy.sh`, the **server** script. Don't run it on your computer.
 
-```powershell
-# Review staged changes
-git status
-
-# Commit with descriptive message
-git commit -m "Add new feature X"
-
-# Push to remote
-git push origin feature/crm-implementation
-```
-
-### 3. Deploy to AWS Server
-
-SSH into your AWS server and run:
+## Deploying
 
 ```bash
 cd /var/www/whatsapp-meta-bot-nodejs
-
-# Option A: Use the deployment script (recommended)
 ./deploy.sh
-
-# Option B: Manual deployment
-sudo chown -R ubuntu:ubuntu /var/www/whatsapp-meta-bot-nodejs
-git pull origin feature/crm-implementation
-pm2 restart all
 ```
 
-The deployment script will:
-- Fix file permissions
-- Pull latest changes from GitHub
-- Restart the PM2 processes
+The script:
 
-### 4. Verify Deployment
+1. Makes the `ubuntu` user the owner of the files.
+2. If a tracked file was edited on the server, stashes all local changes and **deletes them** at the end, including new files that git doesn't ignore. `.env` is ignored, so it is safe. Keep other server files outside the project.
+3. Pulls the production branch.
+4. Builds the frontend only if its source changed and the built files were not committed.
+5. Installs backend dependencies with pnpm.
+6. Restarts the `whatsapp` PM2 process.
 
-- Hard refresh your browser (Ctrl+Shift+R or Cmd+Shift+R)
-- Or open in incognito/private window
-- Check that your changes are visible
+If a step fails, the script stops before the restart. Fix the problem and run it again. The exception is a failed frontend build: a second run finds nothing new to pull and skips it, so build the frontend locally, commit `public/` and deploy again.
 
----
+Don't rely on building on the server: that build is not committed, so the next deployment discards it.
 
-## Important Notes
+### Updating from a version that used npm
 
-### Frontend Build Files
-- ✅ **DO COMMIT** `frontend/dist/` and `public/` folders
-- These folders contain the built frontend and are required for production
-- `.gitignore` has been configured to allow these files
+Older copies of `deploy.sh` run `npm ci`, which fails because the project no longer has a `package-lock.json`. Install pnpm and pull once by hand before running the script:
 
-### Why This Approach?
-- **Fast deployments**: No building on server (5-10 minutes → 30 seconds)
-- **Works on small servers**: Even t2.micro instances can handle it
-- **Reliable**: Same build everywhere, no environment differences
-- **Immediate**: Just pull and restart
-
-### Troubleshooting
-
-#### Changes not showing on production
-1. Clear browser cache (Ctrl+Shift+R)
-2. Open in incognito/private window
-3. Check if files were pulled: `ls -lh public/main-*.js`
-4. Verify git status: `git log --oneline -5`
-
-#### Permission errors on AWS
 ```bash
-sudo chown -R ubuntu:ubuntu /var/www/whatsapp-meta-bot-nodejs
-git reset --hard origin/feature/crm-implementation
-pm2 restart all
+npm install -g pnpm@11.4.0
+git fetch origin
+git checkout feat/universal-ticket-system
+git pull origin feat/universal-ticket-system
+./deploy.sh
 ```
 
-#### Old files preventing pull
+## Checking the result
+
 ```bash
-# Remove conflicting files and force pull
-sudo rm -rf frontend/dist public/main-*.js public/styles-*.css
-git pull origin feature/crm-implementation
-pm2 restart all
+curl http://localhost:<PORT>/health
+pm2 logs whatsapp --lines 50
 ```
 
----
+Then reload the CRM with Ctrl+Shift+R (Cmd+Shift+R on Mac).
 
-## Script Reference
+## First-time setup
 
-### `deploy.ps1` (Windows)
-Automates frontend build and deployment preparation:
-- Builds Angular frontend
-- Copies files to public folder
-- Stages changes for git
-- Shows status and next steps
-
-### `deploy.sh` (Ubuntu)
-Automates server deployment:
-- Fixes file permissions
-- Pulls latest changes
-- Restarts PM2 services
-
-### PNPM Scripts
-- `pnpm run build` - Build frontend only (fast, 5-10 seconds)
-- `pnpm run build:install` - Full build with dependency installation (slow, use when adding packages)
-- `pnpm run deploy:prepare` - Complete deployment preparation (build + copy + stage)
-- `pnpm run dev` - Start development server with nodemon
-- `pnpm start` - Start production server
-
----
-
-## First Time Setup on New Server
+Requirements: Node.js 22 or later, pnpm 11, PM2 and a MongoDB database.
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/DavidFlores79/whatsapp-meta-bot-nodejs.git
+git clone --branch feat/universal-ticket-system https://github.com/DavidFlores79/whatsapp-meta-bot-nodejs.git
 cd whatsapp-meta-bot-nodejs
-
-# 2. Checkout correct branch
-git checkout feature/crm-implementation
-
-# 3. Install dependencies (backend only)
-pnpm install
-
-# 4. Set up environment variables
+pnpm install --prod --frozen-lockfile --filter whatsapp-api-bot
 cp .env.example .env
-nano .env
-
-# 5. Make deployment script executable
-chmod +x deploy.sh
-
-# 6. Start with PM2
-pm2 start src/app.js --name whatsapp-bot
+nano .env                 # see "Configuration" in the README. Keep NODE_ENV=production
+ADMIN_PHONE=529991234567 pnpm run create-admin   # your number; then change the default password
+pm2 start src/app.js --name whatsapp
 pm2 save
 ```
 
-No need to install frontend dependencies or build on the server - the built files are already in the repository!
+Keep the PM2 name `whatsapp`: with another name, `deploy.sh` starts a second copy of the app.
 
----
+In Meta, set the webhook URL to `https://your-domain.com/api/v2/` and use the value of `WHATSAPP_ACCESS_TOKEN` as the verify token.
 
-## Best Practices
-
-1. **Always run `pnpm run deploy:prepare` before pushing** to ensure built files are up to date
-2. **Commit frontend source and built files together** so they stay in sync
-3. **Use descriptive commit messages** to track what changed
-4. **Test locally first** before deploying to production
-5. **Hard refresh browser** after deployment to see changes
-6. **Monitor PM2 logs** after deployment: `pm2 logs whatsapp-bot`
-
----
-
-## Emergency Rollback
-
-If something goes wrong after deployment:
+## Rolling back
 
 ```bash
-# On AWS server
-git log --oneline -10  # Find the commit hash to rollback to
-git reset --hard <commit-hash>
-pm2 restart all
+git log --oneline -10
+git reset --hard <commit>
+CI=true pnpm install --prod --frozen-lockfile --filter whatsapp-api-bot
+pm2 restart whatsapp
 ```
 
-Or rollback on GitHub and redeploy:
-```bash
-git pull origin feature/crm-implementation
-pm2 restart all
-```
+The next `./deploy.sh` pulls the latest version again, so revert the bad commit on GitHub too.
+
+## Troubleshooting
+
+**The frontend did not change.** Check that the last commits include files in `public/`, then reload without cache.
+
+**Permission errors.** Run `sudo chown -R ubuntu:ubuntu /var/www/whatsapp-meta-bot-nodejs`.
+
+**`pnpm: command not found`.** Run `npm install -g pnpm@11.4.0`.
+
+**Webhook events return 401.** `WHATSAPP_APP_SECRET` does not match the app secret in Meta (App settings > Basic).

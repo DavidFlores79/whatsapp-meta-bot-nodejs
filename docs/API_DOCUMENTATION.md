@@ -2,7 +2,7 @@
 
 ## Base URL
 ```
-Development: http://localhost:5000/api/v2
+Development: http://localhost:3001/api/v2
 Production: https://your-domain.com/api/v2
 ```
 
@@ -37,7 +37,7 @@ Content-Type: application/json
 ```typescript
 import { io, Socket } from 'socket.io-client';
 
-const socket: Socket = io('http://localhost:5000', {
+const socket: Socket = io('http://localhost:3001', {
   auth: {
     token: localStorage.getItem('jwt_token')
   }
@@ -865,9 +865,9 @@ interface PaginationInfo {
 // Angular environment files
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:5000/api/v2',
-  socketUrl: 'http://localhost:5000',
-  uploadUrl: 'http://localhost:5000/api/v2/upload',
+  apiUrl: 'http://localhost:3001/api/v2',
+  socketUrl: 'http://localhost:3001',
+  uploadUrl: 'http://localhost:3001/api/v2/upload',
   maxFileSize: 25 * 1024 * 1024, // 25MB
   supportedImageFormats: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
   supportedDocumentFormats: ['pdf', 'doc', 'docx', 'txt'],
