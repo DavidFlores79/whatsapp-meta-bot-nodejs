@@ -34,7 +34,7 @@ fi
 if [ "$FRONTEND_CHANGED" = true ]; then
     echo "🔨 Building frontend..."
     cd frontend
-    npm run build
+    pnpm run build
     if [ $? -ne 0 ]; then
         echo "❌ Frontend build failed!"
         exit 1
@@ -63,5 +63,5 @@ git push origin feat/universal-ticket-system
 
 echo ""
 echo "✅ Local workflow complete!"
-echo "🌐 Now run './deploy.sh' on the server to deploy"
+echo "🌐 Hostinger is now deploying this version to production"
 echo ""

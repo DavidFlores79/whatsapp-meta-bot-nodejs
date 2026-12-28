@@ -1,11 +1,12 @@
 #!/bin/bash
-# Deployment Script for AWS Ubuntu Server
+# Deployment script for an Ubuntu server with PM2
+# Production runs on Hostinger, which deploys every push and does not use this script
 # Run this on the server after pushing changes
 #
 # OPTIMIZED WORKFLOW (Recommended for low-resource servers):
-# 1. Build frontend locally: cd frontend && npm run build
+# 1. Build frontend locally: pnpm -C frontend run build
 # 2. Copy to public: cp -r frontend/dist/frontend/browser/* public/
-# 3. Commit all changes including built files: git add -A && git commit -m "..."
+# 3. Commit the source and the built files together
 # 4. Push: git push origin feat/universal-ticket-system
 # 5. Deploy on server: ./deploy.sh (just pulls and restarts, no rebuild needed)
 #
@@ -13,6 +14,7 @@
 # and skips rebuilding on the server to save resources.
 
 set -e  # Exit on error
+export CI=true  # pnpm must not stop to ask questions
 
 echo "🚀 Starting deployment..."
 
@@ -42,12 +44,6 @@ if [ "$BEFORE_PULL" = "$AFTER_PULL" ]; then
 else
     echo "✅ Successfully pulled changes"
     
-    # Check if backend dependencies changed
-    if git diff $BEFORE_PULL $AFTER_PULL --name-only | grep -q "^package.json\|^package-lock.json"; then
-        echo "📦 Backend dependencies changed, reinstalling..."
-        npm ci --only=production
-    fi
-    
     # Check if frontend built files are in the commit (committed from local build)
     if git diff $BEFORE_PULL $AFTER_PULL --name-only | grep -q "^public/main-.*\.js\|^public/styles-.*\.css"; then
         echo "✅ Frontend already built locally and committed, skipping rebuild"
@@ -57,14 +53,8 @@ else
             echo "⚠️  Frontend source changed but no built files found"
             echo "🔨 Building frontend on server (this may take time)..."
             
-            # Check if frontend dependencies changed first
-            if git diff $BEFORE_PULL $AFTER_PULL --name-only | grep -q "frontend/package.json"; then
-                echo "📦 Installing frontend dependencies..."
-                cd frontend && npm ci && npm run build && cd ..
-            else
-                # Just build without reinstalling deps
-                cd frontend && npm run build && cd ..
-            fi
+            pnpm install --frozen-lockfile
+            pnpm -C frontend run build
             
             # Copy to public folder
             echo "📋 Copying built files to public..."
@@ -72,6 +62,11 @@ else
         fi
     fi
 fi
+
+# Always check backend dependencies: it is quick when nothing changed, and it
+# repairs a previous deployment that stopped halfway
+echo "📦 Installing backend dependencies..."
+pnpm install --prod --frozen-lockfile --filter whatsapp-api-bot
 
 # Drop the stash if we created one (we don't need to keep lock file changes)
 if [ "$STASHED" = true ]; then

@@ -1,30 +1,31 @@
 # WhatsApp Meta Bot - AI Agent Instructions
 
-WhatsApp bot with AI-powered responses and CRM system. Node.js + Express + MongoDB + Socket.io + OpenAI Assistant | Angular 21 + Tailwind CSS frontend.
+WhatsApp bot with AI-powered responses and CRM system. Node.js + Express + MongoDB + Socket.io + OpenAI Responses API | Angular 21 + Tailwind CSS frontend.
 
 ## Request Flow Architecture
 
 1. **WhatsApp webhook** → `POST /api/v2/` → `whatsappController.js` (responds immediately with 200)
-2. **Deduplication** → `deduplicationService.js` checks message ID (60s TTL Set)
+2. **Deduplication** → `deduplicationService.js` checks message ID (5-minute cache)
 3. **Queue** → `queueService.js` batches rapid messages (2s wait time)
 4. **Routing** → checks conversation status → AI path or Agent path
-5. **AI**: `openaiService.js` (per-user thread management) → WhatsApp API
+5. **AI**: `openaiService.js` (one OpenAI conversation per user) → WhatsApp API
 6. **Agent**: DB → Socket.io → Frontend → Agent response → WhatsApp API
 
 ## Development Commands
 
 ```bash
 # Backend
-npm run dev              # Development (nodemon watches src/)
-npm run create-admin     # Create admin agent
-npm run reset-admin      # Reset admin password
+pnpm run dev             # Development (nodemon watches src/)
+pnpm run create-admin    # Create admin agent
+pnpm run reset-admin     # Reset admin password
 
 # Frontend (cd frontend/)
 npm start                # Dev server on localhost:4200
-npm run build            # Production build → dist/frontend/browser/
+pnpm run build           # Production build → dist/frontend/browser/
 
 # Full stack
-npm run build:install    # Fresh setup: install all deps + build frontend
+pnpm install --frozen-lockfile   # Install backend and frontend dependencies
+pnpm test                        # Backend unit tests
 ```
 
 ## Critical Backend Patterns
@@ -40,11 +41,12 @@ res.send("EVENT_RECEIVED");  // Immediate response
 // Then async processing via queueService
 ```
 
-### OpenAI Thread Management (`src/services/openaiService.js`)
-- **Dual persistence**: In-memory Map + MongoDB (`UserThread` model)
-- **Auto-cleanup**: Keeps 10 messages, triggers cleanup at 15
-- **Race protection**: `processingUsers` Map queues concurrent requests per user
-- Never disable cleanup logic - critical for 70%+ cost reduction
+### OpenAI Conversations (`src/services/openaiService.js`)
+- **Responses API** with one OpenAI conversation per user (the Assistants API is no longer used)
+- **Dual persistence**: In-memory Map + MongoDB (`UserThread.conversationId`)
+- **Long conversations**: shortened by OpenAI (`truncation: 'auto'`)
+- **Safety rules**: `shared/botSafety.js` is added to every reply - never remove it
+- **Reply limits**: 30 per hour and 100 per day per customer (`aiUsageService.js`)
 
 ### Message Builders Return JSON Strings
 ```javascript
@@ -57,7 +59,7 @@ JSON.parse(buildTextJSON(...));
 ```
 
 ### Phone Number Format (Mexico)
-13-digit (5219991234567) → 12-digit (529991234567) via `formatNumber()` in `src/shared/processMessage.js`. Phone = userId for threads.
+13-digit (5219991234567) → 12-digit (529991234567) via `formatNumber()` in `src/shared/processMessage.js`. Phone = userId for OpenAI conversations.
 
 ### Socket.io via req.io
 Attached in `src/models/server.js` middleware. All controllers access `req.io.emit()`. Never remove this middleware.
@@ -109,7 +111,7 @@ services/
 - Auto-loads agent from storage on service init
 
 ### Real-time Chat (`services/chat.ts`)
-- Connects to Socket.io on same origin (production: port 5000)
+- Connects to Socket.io on same origin (the port set in `PORT`)
 - `chats$` observable holds all conversations for current agent
 - Socket events: `incoming_messages`, `conversation_updated`, `new_message`, `agent_status_changed`
 - `loadMessages(chatId)` fetches history, maps `sender: 'agent'|'ai'` → `'me'`, `'customer'` → `'other'`
@@ -123,7 +125,7 @@ services/
 
 - `/api/v2/*` - All API routes (agents, conversations, customers, templates, webhooks)
 - `/health/*` - Health check endpoints
-- `/*` (catch-all) - Serves Angular SPA from `frontend/dist/frontend/browser/`
+- `/*` (catch-all) - Serves Angular SPA from `public/`
 
 Register specific routes BEFORE `/api/v2` in `server.js` or they won't match.
 
@@ -147,13 +149,13 @@ Register specific routes BEFORE `/api/v2` in `server.js` or they won't match.
 - `Conversation`: Chat sessions (customerId, assignedAgent, status, isAIEnabled)
 - `Message`: Individual messages (conversationId, content, direction, attachments)
 - `Agent`: CRM agents (email unique, role, permissions, assignedConversations, autoAssign)
-- `UserThread`: OpenAI thread persistence (userId=phone, threadId, messageCount)
+- `UserThread`: OpenAI conversation per user (userId=phone, conversationId, messageCount)
 - `Template`: WhatsApp approved templates (name unique, components, parameters)
 - `AgentAssignmentHistory`: Tracks assignment changes (conversationId, fromAgent, toAgent)
 
 ## Environment Variables
 
-Required: `PORT`, `MONGODB`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `OPENAI_API_KEY`, `OPENAI_ASSISTANT_ID`, `JWT_SECRET`
+Required: `PORT`, `MONGODB`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `JWT_SECRET`
 
 See `CLAUDE.md` for full list with descriptions.
 
@@ -163,7 +165,7 @@ See `CLAUDE.md` for full list with descriptions.
 2. **Keep `req.io` middleware** - Socket.io events throughout app
 3. **Don't modify message builder return types** - must return JSON strings
 4. **Never block webhook response** - respond immediately, process async
-5. **Respect thread cleanup in openaiService.js** - cost control mechanism
+5. **Keep the AI safety rules and reply limits** - they protect customers and costs
 6. **No AI attribution in commits** - no "Generated by Claude", "Co-Authored-By", 🤖 emojis, or AI tool references
 
 ## CRITICAL: Deployment Workflow for Frontend Changes
@@ -174,7 +176,7 @@ When you modify ANY files in `frontend/src/`:
 
 1. **Build the frontend**:
    ```bash
-   cd frontend && npm run build && cd ..
+   pnpm -C frontend run build
    ```
 
 2. **Copy built files to public**:
@@ -184,7 +186,7 @@ When you modify ANY files in `frontend/src/`:
 
 3. **Commit ALL changes (including built files)**:
    ```bash
-   git add -A
+   git add frontend/src public
    git commit -m "your message"
    ```
 
@@ -193,7 +195,7 @@ When you modify ANY files in `frontend/src/`:
    git push origin feat/universal-ticket-system
    ```
 
-**WHY:** The Ubuntu server has limited resources. Frontend MUST be built locally and committed. The deploy script detects built files and skips rebuild on the server.
+**WHY:** Hostinger deploys every push to this branch and serves the files committed in `public/`. It does not build the frontend.
 
 **NEVER SKIP STEPS 1-2** when frontend changes are made. The built files in `public/` are essential for deployment.
 

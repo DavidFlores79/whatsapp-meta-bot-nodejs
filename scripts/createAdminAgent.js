@@ -2,8 +2,16 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const Agent = require('../src/models/Agent');
 const authService = require('../src/services/authService');
+const { formatNumber } = require('../src/shared/processMessage');
 
 async function createAdminAgent() {
+    // Agents need a phone number to receive WhatsApp notifications
+    const phone = (process.env.ADMIN_PHONE || '').replace(/\D/g, '');
+    if (!phone) {
+        console.error('❌ Missing phone number. Usage: ADMIN_PHONE=529991234567 pnpm run create-admin');
+        process.exit(1);
+    }
+
     try {
         // Connect to MongoDB
         await mongoose.connect(process.env.MONGODB);
@@ -27,6 +35,7 @@ async function createAdminAgent() {
             password: hashedPassword,
             firstName: 'Admin',
             lastName: 'User',
+            phoneNumber: phone.length === 13 ? formatNumber(phone) : phone,
             role: 'admin',
             permissions: ['view_conversations', 'assign_conversations', 'manage_agents', 'view_analytics'],
             status: 'offline',
