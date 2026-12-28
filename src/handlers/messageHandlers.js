@@ -208,6 +208,7 @@ async function handleImageMessage(messageObject, phoneNumber, conversationId, cu
       { imageUrl: uploadResult.url, imageCaption: caption },
       conversationId
     );
+    if (!aiReply) return;
 
     // Send AI reply back to user and capture message ID
     const replyPayload = buildTextJSON(phoneNumber, aiReply);
@@ -393,6 +394,7 @@ async function handleLocationMessage(messageObject, phoneNumber, conversationId,
       { location: addressData },
       conversationId
     );
+    if (!aiReply) return;
 
     // Send AI reply back to user and capture message ID
     const replyPayload = buildTextJSON(phoneNumber, aiReply);

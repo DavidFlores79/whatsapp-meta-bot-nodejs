@@ -275,6 +275,7 @@ async function processUserQueue(userId) {
     console.log(`🤖 Calling OpenAI Assistant with combined context...`);
     const startTime = Date.now();
     const aiReply = await openaiService.getAIResponse(combinedText, userId, {}, conversationId);
+    if (!aiReply) return;
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);
 
     console.log(`🤖 OpenAI response received in ${duration}s (length: ${aiReply.length} chars)`);

@@ -1,5 +1,7 @@
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
+const { limitTextLength } = require('../shared/botSafety');
+const { isAILimitReached } = require('./aiUsageService');
 
 // Configuration
 const SUGGESTION_THRESHOLDS = {
@@ -55,7 +57,7 @@ async function detectHumanHelpRequest(messageContent, recentMessages = []) {
         
         // Build context from recent messages
         const context = recentMessages.slice(0, 5).map(msg => 
-            `${msg.sender === 'customer' ? 'Customer' : 'AI'}: ${msg.content}`
+            `${msg.sender === 'customer' ? 'Customer' : 'AI'}: ${limitTextLength(msg.content)}`
         ).join('\n');
 
         const prompt = `Analyze if the customer is requesting to speak with a human agent or expressing frustration with AI assistance.
@@ -69,7 +71,7 @@ IMPORTANT: The AI assistant has these capabilities:
 Recent conversation:
 ${context}
 
-Latest message: "${messageContent}"
+Latest message: "${limitTextLength(messageContent)}"
 
 ONLY consider it a human help request if:
 - Explicit requests for human/person/agent/supervisor ("hablar con persona", "agente real", "manager")
@@ -144,8 +146,10 @@ async function analyzeForTakeover(conversationId, messageContent, aiResponse = n
         .sort({ timestamp: -1 })
         .limit(10);
 
-    // 1. AI-POWERED DETECTION (Primary method)
-    const aiDetection = await detectHumanHelpRequest(messageContent, recentMessages);
+    // 1. AI-POWERED DETECTION (Primary method). Over the AI limit, only the keywords below are used
+    const aiDetection = (await isAILimitReached(conversation.customerId.phoneNumber))
+        ? { wants_human: false }
+        : await detectHumanHelpRequest(messageContent, recentMessages);
     
     if (aiDetection.wants_human && aiDetection.confidence >= 60) {
         triggers.push(`ai_detected_request (${aiDetection.confidence}% confidence)`);
