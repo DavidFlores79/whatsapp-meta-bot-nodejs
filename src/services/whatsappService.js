@@ -7,6 +7,7 @@ const URI = process.env.WHATSAPP_URI;
 const VERSION = process.env.WHATSAPP_VERSION
 const PHONE_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
 const TOKEN = process.env.WHATSAPP_API_TOKEN;
+const SEND_TIMEOUT = 15000; // a stuck request would hold the next messages of the customer
 
 /**
  * Send any message or status to WhatsApp Cloud API
@@ -19,6 +20,7 @@ const sendWhatsappResponse = (data) => {
             host: `${URI}`,
             path: `/${VERSION}/${PHONE_ID}/messages`,
             method: 'POST',
+            signal: AbortSignal.timeout(SEND_TIMEOUT),
             body: data,
             headers: {
                 'Content-Type': 'application/json',
@@ -26,8 +28,14 @@ const sendWhatsappResponse = (data) => {
             }
         };
 
+        const onError = error => {
+            console.error({ error });
+            resolve({ messageId: null, response: null });
+        };
+
         const req = https.request(options, res => {
             let responseData = '';
+            res.on('error', onError);
             
             res.on('data', chunk => {
                 responseData += chunk;
@@ -48,10 +56,7 @@ const sendWhatsappResponse = (data) => {
             });
         });
 
-        req.on('error', error => {
-            console.error({ error });
-            resolve({ messageId: null, response: null });
-        });
+        req.on('error', onError);
 
         req.write(data);
         req.end();

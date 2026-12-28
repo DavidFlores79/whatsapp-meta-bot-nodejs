@@ -20,6 +20,8 @@ const { io } = require("../models/server");
 const QUEUE_WAIT_TIME = 2000; // 2 seconds - wait for burst to complete
 const userQueues = new Map(); // userId -> array of messages
 const queueTimers = new Map(); // userId -> timer id
+const pendingAnswers = new Map(); // userId -> saved messages waiting for the AI answer
+const usersBeingAnswered = new Set();
 
 /**
  * Add message to user's queue (with burst detection)
@@ -56,6 +58,7 @@ function queueUserMessage(userId, messageText, messageId, messageType, messageOb
 
   // Set new timer - process queue after QUEUE_WAIT_TIME of no new messages
   const timer = setTimeout(() => {
+    queueTimers.delete(userId);
     processUserQueue(userId);
   }, QUEUE_WAIT_TIME);
 
@@ -65,14 +68,15 @@ function queueUserMessage(userId, messageText, messageId, messageType, messageOb
 }
 
 /**
- * Process all queued messages for a user
+ * Save all queued messages for a user, then send them to the assigned agent or answer them with AI
  * @param {string} userId - User phone number
  */
 async function processUserQueue(userId) {
   const messagesToProcess = userQueues.get(userId);
-  if (!messagesToProcess || messagesToProcess.length === 0) {
+  if (!messagesToProcess) {
     return;
   }
+  userQueues.delete(userId);
 
   console.log(`\n🚀 PROCESSING QUEUE for ${maskPhone(userId)} - ${messagesToProcess.length} message(s)`);
 
@@ -164,8 +168,6 @@ async function processUserQueue(userId) {
 
       console.log(`✅ Messages routed to agent ${conversation.assignedAgent.email}`);
 
-      // Clear queue
-      userQueues.delete(userId);
       return; // Exit early - message routed to agent
     }
 
@@ -239,6 +241,50 @@ async function processUserQueue(userId) {
       }
     });
 
+    pendingAnswers.set(userId, [...(pendingAnswers.get(userId) || []), ...messagesToProcess]);
+  } catch (err) {
+    await handleQueueError(userId, err);
+  }
+
+  await answerPendingMessages(userId);
+}
+
+/**
+ * Answer the saved messages of a user with AI, one answer at a time.
+ * Messages saved while the bot is answering are answered together afterwards.
+ * @param {string} userId - User phone number
+ */
+async function answerPendingMessages(userId) {
+  if (usersBeingAnswered.has(userId)) return;
+  usersBeingAnswered.add(userId);
+
+  try {
+    while (pendingAnswers.has(userId)) {
+      const messages = pendingAnswers.get(userId);
+      pendingAnswers.delete(userId);
+      await answerMessages(userId, messages);
+    }
+  } finally {
+    usersBeingAnswered.delete(userId);
+  }
+}
+
+async function handleQueueError(userId, err) {
+  console.error(`❌ Error processing queue for ${maskPhone(userId)}:`, err);
+
+  const errorPayload = buildTextJSON(userId, "Lo siento, tuve un problema procesando tu mensaje. ¿Podrías intentarlo de nuevo?");
+  await whatsappService.sendWhatsappResponse(errorPayload);
+}
+
+async function answerMessages(userId, messagesToProcess) {
+  try {
+    const { conversationId } = messagesToProcess[messagesToProcess.length - 1];
+    const combinedText = messagesToProcess.map(msg => msg.text).filter(text => text).join('\n\n');
+
+    // An agent can take the conversation while the messages wait
+    const conversation = await Conversation.findById(conversationId).populate('assignedAgent');
+    if (conversation?.assignedAgent && !conversation.isAIEnabled) return;
+
     // CHECK FOR TAKEOVER TRIGGERS BEFORE AI PROCESSING
     // This detects if customer requested human help (e.g., "hablar con humano")
     const takeoverSuggestionService = require('./takeoverSuggestionService');
@@ -261,9 +307,7 @@ async function processUserQueue(userId) {
         });
       }
       
-      // Clear queue and exit - human agent will respond
-      userQueues.delete(userId);
-      return;
+      return; // Human agent will respond
     }
 
     // CONTINUE WITH AI PROCESSING
@@ -321,7 +365,7 @@ async function processUserQueue(userId) {
         type: 'text',
         direction: 'outbound',
         sender: 'ai',
-        status: 'sent',
+        status: whatsappMessageId ? 'sent' : 'failed',
         whatsappMessageId
       });
       await aiMessage.save();
@@ -342,15 +386,7 @@ async function processUserQueue(userId) {
     }
 
   } catch (err) {
-    console.error(`❌ Error processing queue for ${maskPhone(userId)}:`, err);
-
-    // Send error message to user
-    const errorPayload = buildTextJSON(userId, "Lo siento, tuve un problema procesando tu mensaje. ¿Podrías intentarlo de nuevo?");
-    whatsappService.sendWhatsappResponse(errorPayload);
-  } finally {
-    // Clean up
-    userQueues.delete(userId);
-    queueTimers.delete(userId);
+    await handleQueueError(userId, err);
   }
 }
 
