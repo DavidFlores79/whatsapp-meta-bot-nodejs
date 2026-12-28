@@ -63,5 +63,5 @@ git push origin feat/universal-ticket-system
 
 echo ""
 echo "✅ Local workflow complete!"
-echo "🌐 Now run './deploy.sh' on the server to deploy"
+echo "🌐 Hostinger is now deploying this version to production"
 echo ""

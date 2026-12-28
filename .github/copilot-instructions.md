@@ -195,7 +195,7 @@ When you modify ANY files in `frontend/src/`:
    git push origin feat/universal-ticket-system
    ```
 
-**WHY:** The Ubuntu server has limited resources. Frontend MUST be built locally and committed. The deploy script detects built files and skips rebuild on the server.
+**WHY:** Hostinger deploys every push to this branch and serves the files committed in `public/`. It does not build the frontend.
 
 **NEVER SKIP STEPS 1-2** when frontend changes are made. The built files in `public/` are essential for deployment.
 

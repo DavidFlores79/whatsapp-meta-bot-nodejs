@@ -25,12 +25,9 @@ pnpm -C frontend run build       # Build the frontend into frontend/dist/fronten
 `pnpm run build` does nothing on purpose: the server uses the built files committed in `public/`.
 
 ### Deployment
-```bash
-./deploy.sh               # On the server
-pnpm run deploy:prepare   # On Windows, before pushing: build, copy to public/ and stage
-```
+Production runs on Hostinger, which **deploys every push or merge to `feat/universal-ticket-system`**. Environment variables are set in hPanel.
 
-`pnpm run deploy:prepare:unix` runs the server script, so don't use it locally. See `docs/DEPLOYMENT_GUIDE.md`.
+On Windows, `pnpm run deploy:prepare` builds the frontend, copies it to `public/` and stages it. `deploy.sh` (also run by `deploy:prepare:unix`) is only for an Ubuntu server with PM2, which production does not use. See `docs/DEPLOYMENT_GUIDE.md`.
 
 ## High-Level Architecture
 
@@ -177,7 +174,7 @@ try {
      # Step 4: Push to repository
      git push origin feat/universal-ticket-system
      ```
-   - **WHY**: Ubuntu server has limited resources. Frontend MUST be built locally and committed. The deploy script detects built files and skips rebuild on server.
+   - **WHY**: Hostinger deploys every push to this branch and serves the files committed in `public/`. It does not build the frontend.
    - **NEVER SKIP Steps 1-2** when frontend changes are made. Built files in `public/` are essential for deployment.
    - If only backend files (src/) changed, skip steps 1-2 and just commit/push.
 

@@ -62,8 +62,7 @@ When making frontend changes:
 
 1. **Build and copy**: `pnpm -C frontend run build && cp -r frontend/dist/frontend/browser/* public/` (on Windows: `pnpm run deploy:prepare`)
 2. **Commit**: `git commit -m "Your message"`
-3. **Push**: `git push origin feat/universal-ticket-system`
-4. **Deploy on AWS**: `./deploy.sh`
+3. **Push your branch and open a pull request**. Merging it deploys to production on Hostinger
 
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for detailed instructions.
 

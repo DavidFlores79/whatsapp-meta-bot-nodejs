@@ -1,5 +1,6 @@
 #!/bin/bash
-# Deployment Script for AWS Ubuntu Server
+# Deployment script for an Ubuntu server with PM2
+# Production runs on Hostinger, which deploys every push and does not use this script
 # Run this on the server after pushing changes
 #
 # OPTIMIZED WORKFLOW (Recommended for low-resource servers):

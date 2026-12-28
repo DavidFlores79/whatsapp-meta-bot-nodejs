@@ -31,6 +31,4 @@ Write-Host "`nNext steps:" -ForegroundColor Yellow
 Write-Host "  1. Review changes above"
 Write-Host "  2. Run: git commit -m 'Your commit message'"
 Write-Host "  3. Run: git push origin feat/universal-ticket-system"
-Write-Host "`nOn AWS server, run:" -ForegroundColor Yellow
-Write-Host "  cd /var/www/whatsapp-meta-bot-nodejs"
-Write-Host "  ./deploy.sh"
+Write-Host "`nThe push deploys to production on Hostinger." -ForegroundColor Yellow

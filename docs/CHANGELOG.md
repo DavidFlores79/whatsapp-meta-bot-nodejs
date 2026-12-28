@@ -29,7 +29,8 @@ All notable changes, fixes, and improvements to the WhatsApp Bot project.
 - Scrolling fixes on small screens
 
 ### 🔧 Development and deployment
-- Moved from npm to pnpm. Servers need pnpm, and `deploy.sh` installs dependencies with it
+- Production moved to Hostinger, which deploys every push to the production branch
+- Moved from npm to pnpm, also in `deploy.sh` for Ubuntu servers
 - The built frontend is only committed in `public/`; `frontend/dist/` is no longer tracked
 - Documentation updated for the current production branch
 

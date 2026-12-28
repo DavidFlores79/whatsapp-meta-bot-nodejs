@@ -2,7 +2,7 @@
 
 A WhatsApp Cloud API bot that answers customers with OpenAI, plus an Angular CRM where agents can take over conversations, manage customers and follow up on support tickets and orders.
 
-> **Production branch:** `feat/universal-ticket-system`, which is also the default branch. Open pull requests against it. `main` and `develop` hold older versions.
+> **Production branch:** `feat/universal-ticket-system`, which is also the default branch. Open pull requests against it: every push or merge deploys to production. `main` and `develop` hold older versions.
 
 ## Features
 
