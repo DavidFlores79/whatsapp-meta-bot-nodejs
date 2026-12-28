@@ -457,25 +457,19 @@ async function handleLocationMessage(messageObject, phoneNumber, conversationId,
  * @param {string} phoneNumber - User phone number (formatted)
  * @param {string} conversationId - Conversation ID
  */
-async function handleInteractiveMessage(messageObject, phoneNumber, conversationId) {
+async function handleInteractiveMessage(messageObject, phoneNumber, conversationId, customerId) {
   console.log("🔘 INTERACTIVE message received");
-  const { interactive, id: messageId, timestamp } = messageObject;
+  const { interactive, id: messageId } = messageObject;
   const { type: interactiveType } = interactive;
 
   try {
     let messageText = '';
-    let interactionData = {};
 
     // Extract content based on interactive type
     if (interactiveType === 'button_reply') {
       // User clicked a button
       const { id: buttonId, title } = interactive.button_reply;
       messageText = title;
-      interactionData = {
-        type: 'button_reply',
-        buttonId,
-        title
-      };
       console.log(`   Button clicked: ${buttonId}`);
 
       // Check if this is a resolution confirmation button
@@ -504,105 +498,29 @@ async function handleInteractiveMessage(messageObject, phoneNumber, conversation
       }
     } else if (interactiveType === 'list_reply') {
       // User selected from a list
-      const { id: listItemId, title, description } = interactive.list_reply;
+      const { id: listItemId, title } = interactive.list_reply;
       messageText = title;
-      interactionData = {
-        type: 'list_reply',
-        listItemId,
-        title,
-        description
-      };
       console.log(`   List item selected: ${listItemId}`);
     } else if (interactiveType === 'nfm_reply') {
       // Flow response (new WhatsApp feature)
       messageText = interactive.nfm_reply?.body || 'Flow response received';
-      interactionData = {
-        type: 'nfm_reply',
-        data: interactive.nfm_reply
-      };
       console.log(`   Flow response received`);
     } else {
       // Unknown interactive type
       messageText = `Interactive message: ${interactiveType}`;
-      interactionData = {
-        type: interactiveType,
-        data: interactive
-      };
       console.log(`   Unknown interactive type: ${interactiveType}`);
     }
 
-    // Find customer
-    const customer = await Customer.findOne({ phoneNumber });
-    if (!customer) {
-      console.error(`   Customer not found: ${maskPhone(phoneNumber)}`);
-      return;
-    }
-
-    // Extract replyTo context if this is a reply to another message
-    const { replyToId, replyToData } = await extractReplyToContext(messageObject, conversationId);
-
-    // Create message record in database
-    const newMessage = await Message.create({
+    // The queue saves the message and answers it, like a text message
+    queueService.queueUserMessage(
+      phoneNumber,
+      messageText,
       messageId,
+      "interactive",
+      messageObject,
       conversationId,
-      customerId: customer._id,
-      sender: 'customer',
-      type: 'interactive',
-      content: messageText,
-      interactive: interactionData,
-      timestamp: new Date(parseInt(timestamp) * 1000),
-      status: 'delivered',
-      replyTo: replyToId
-    });
-
-    // Update conversation
-    await Conversation.findByIdAndUpdate(conversationId, {
-      lastMessage: {
-        content: messageText,
-        timestamp: new Date(),
-        from: 'customer',
-        type: 'interactive'
-      },
-      lastCustomerMessage: new Date(),
-      $inc: { messageCount: 1 }
-    });
-
-    // Update customer
-    customer.lastInteraction = new Date();
-    await customer.save();
-
-    // Emit to frontend via socket
-    const { io } = require('../models/server');
-    io.emit('new_message', {
-      conversationId: conversationId.toString(),
-      message: {
-        id: newMessage._id.toString(),
-        text: messageText,
-        sender: 'other',
-        timestamp: newMessage.timestamp,
-        type: 'interactive',
-        interactive: interactionData,
-        replyTo: replyToData
-      }
-    });
-
-    console.log(`   ✅ Interactive message saved and emitted to frontend`);
-
-    // Add to queue for AI processing if AI is enabled
-    const conversation = await Conversation.findById(conversationId);
-    if (conversation && conversation.isAIEnabled && !conversation.assignedAgent) {
-      const queueService = require('../services/queueService');
-      await queueService.addMessageToQueue({
-        messageId,
-        phoneNumber,
-        message: messageText,
-        messageType: 'interactive',
-        conversationId,
-        customerId: customer._id,
-        timestamp: new Date(parseInt(timestamp) * 1000)
-      });
-      console.log(`   📋 Added interactive message to AI queue`);
-    }
+      customerId
+    );
 
   } catch (error) {
     console.error("❌ Error handling interactive message:", error);
@@ -610,15 +528,22 @@ async function handleInteractiveMessage(messageObject, phoneNumber, conversation
 }
 
 /**
- * Handle button messages
+ * Handle taps on a template button
  * @param {object} messageObject - WhatsApp message object
  * @param {string} phoneNumber - User phone number (formatted)
  */
-async function handleButtonMessage(messageObject, phoneNumber) {
+async function handleButtonMessage(messageObject, phoneNumber, conversationId, customerId) {
   console.log("🔘 BUTTON message received");
 
-  // TODO: Implement button handling
-  console.log("   (Not yet implemented)");
+  queueService.queueUserMessage(
+    phoneNumber,
+    messageObject.button.text,
+    messageObject.id,
+    "interactive",
+    messageObject,
+    conversationId,
+    customerId
+  );
 }
 
 /**

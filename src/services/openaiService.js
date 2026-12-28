@@ -15,7 +15,7 @@ const { registerAIReply } = require("./aiUsageService");
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
-const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+const openai = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 60000, maxRetries: 1 }); // by default it can wait 30 minutes
 
 // Rules that apply no matter what the instructions saved in the CRM say
 const FIXED_RULES = `${SAFETY_RULES}
@@ -997,7 +997,7 @@ async function getAIResponse(message, userId, context = {}, conversationId = nul
       return "Lo siento, el servicio está temporalmente ocupado. Por favor intenta de nuevo en un momento.";
     } else if (error.message?.includes("invalid_api_key") || error.status === 401) {
       return "Error de configuración del asistente. Por favor contacta al administrador.";
-    } else if (error.message?.includes("timeout")) {
+    } else if (/timeout|timed out/i.test(error.message)) {
       return "La respuesta está tomando demasiado tiempo. Por favor intenta de nuevo.";
     }
 

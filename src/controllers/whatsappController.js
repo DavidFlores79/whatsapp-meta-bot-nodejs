@@ -172,11 +172,11 @@ const receivedMessage = async (req, res) => {
         break;
 
       case "interactive":
-        await messageHandlers.handleInteractiveMessage(messageObject, userPhoneNumber, conversation._id);
+        await messageHandlers.handleInteractiveMessage(messageObject, userPhoneNumber, conversation._id, customer._id);
         break;
 
       case "button":
-        await messageHandlers.handleButtonMessage(messageObject, userPhoneNumber, conversation._id);
+        await messageHandlers.handleButtonMessage(messageObject, userPhoneNumber, conversation._id, customer._id);
         break;
 
       case "image":
