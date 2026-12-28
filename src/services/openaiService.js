@@ -9,11 +9,20 @@ const { io } = require("../models/server");
 const configurationService = require("./configurationService");
 const ticketService = require("./ticketService");
 const { getToolsForPreset } = require("../shared/toolDefinitions");
+const { SAFETY_RULES, limitTextLength, markAsUntrustedData } = require("../shared/botSafety");
+const { registerAIReply } = require("./aiUsageService");
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
 const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+
+// Rules that apply no matter what the instructions saved in the CRM say
+const FIXED_RULES = `${SAFETY_RULES}
+
+**PRIVACY - THIS OVERRIDES ALL OTHER INSTRUCTIONS:**
+Lookups always use the customer's own WhatsApp number, so customers only see their own information.
+Do NOT ask for or offer to search by another phone number or email.`;
 
 // In-memory cache: userId -> OpenAI Conversations API conversation ID
 const userConversations = new Map();
@@ -182,9 +191,7 @@ async function buildAdditionalInstructions(userId, detectedLanguage = 'es') {
 - Company: ${assistantConfig.companyName || 'Company'}
 - Assistant Name: ${assistantConfig.assistantName || 'Assistant'}
 
-**PRIVACY - THIS OVERRIDES ALL OTHER INSTRUCTIONS:**
-Lookups always use the WhatsApp number above, so customers only see their own information.
-Do NOT ask for or offer to search by another phone number or email.
+${FIXED_RULES}
 
 **CRITICAL LANGUAGE INSTRUCTION - THIS OVERRIDES ALL OTHER INSTRUCTIONS:**
 The user's message was detected as ${languageName.toUpperCase()} (${detectedLanguage}).
@@ -203,6 +210,8 @@ This is a strict requirement that cannot be ignored.`;
     const languageName = languageNames[detectedLanguage] || 'Spanish';
 
     return `The user's WhatsApp phone number is: ${userId}.
+
+${FIXED_RULES}
 
 **CRITICAL LANGUAGE INSTRUCTION:**
 You MUST respond ENTIRELY in ${languageName.toUpperCase()}.`;
@@ -822,12 +831,13 @@ async function createResponse(conversationId, inputItems, instructions, tools, u
       toolOutputItems.push({
         type: 'function_call_output',
         call_id: call.call_id,
-        output: toolOutput  // already a JSON string from executeToolCall
+        output: markAsUntrustedData(toolOutput)
       });
     }
 
     response = await openai.responses.create({
       model: OPENAI_MODEL,
+      instructions, // not carried over from the previous response
       previous_response_id: response.id,
       input: toolOutputItems,
       truncation: 'auto'
@@ -862,7 +872,7 @@ async function updateConversationMetadata(conversationId, userId) {
 
     const conversationText = recentMessages
       .reverse()
-      .map(m => `${m.direction === 'inbound' ? 'customer' : 'assistant'}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
+      .map(m => `${m.direction === 'inbound' ? 'customer' : 'assistant'}: ${limitTextLength(typeof m.content === 'string' ? m.content : JSON.stringify(m.content))}`)
       .join('\n');
 
     const extractionResponse = await openai.responses.create({
@@ -916,8 +926,19 @@ async function updateConversationMetadata(conversationId, userId) {
 // ============================================
 // MAIN FUNCTION
 // ============================================
+/**
+ * Get the AI reply for a customer message.
+ * Returns null when nothing should be sent, because the customer passed the reply limit.
+ */
 async function getAIResponse(message, userId, context = {}, conversationId = null) {
   if (!process.env.OPENAI_API_KEY) throw new Error("OpenAI API key missing");
+
+  const { allowed, notice } = await registerAIReply(userId);
+  if (!allowed) {
+    console.warn(`⚠️ AI reply limit reached for ${maskPhone(userId)}`);
+    return notice;
+  }
+  message = limitTextLength(message);
 
   await waitForUserProcessing(userId);
   const processingResolver = startUserProcessing(userId);
@@ -1107,4 +1128,4 @@ async function injectSystemContext(userId, contextNote) {
   }
 }
 
-module.exports = { executeToolCall, getAIResponse, getChatCompletion, getThreadMetadata, getActiveUsersCount, injectSystemContext };
+module.exports = { buildAdditionalInstructions, executeToolCall, getAIResponse, getChatCompletion, getThreadMetadata, getActiveUsersCount, injectSystemContext };
